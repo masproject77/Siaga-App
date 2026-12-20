@@ -139,16 +139,62 @@ async function shot(g,fc){const c=await foto(fc);if(!c)return null;const x=c.get
  x.fillStyle='#000a';x.fillRect(0,c.height-30,c.width,30);x.fillStyle='#fff';x.font='14px sans-serif';x.fillText(t,8,c.height-10);
  x.fillStyle='#fff';x.beginPath();x.arc(36,36,26,0,7);x.fill();if(logoImg)x.drawImage(logoImg,12,12,48,48);else{x.fillStyle='#1558d6';x.font='bold 28px sans-serif';x.fillText('S',27,46)}
  return c.toDataURL('image/jpeg',camQ)}
+// ===== Dashboard Utama (SPV / Admin): absen, kerja, summary pekerjaan, ticketing per tim =====
+let dsB='';
+const dsDu=m=>m?(m>=60?Math.floor(m/60)+' j '+Math.round(m%60)+' m':Math.round(m)+' m'):'-';
+const dsCol=p=>p>=85?'#12805c':p>=70?'#d97706':'#d92d20';
+const dsBar=p=>`<div style="background:#e8f0ff;border-radius:6px;height:8px;min-width:60px"><div style="width:${Math.min(100,p)}%;background:${dsCol(p)};height:8px;border-radius:6px"></div></div><small style="color:${dsCol(p)};font-weight:700">${p}%</small>`;
+const dsT=(H,R)=>`<div style="overflow-x:auto"><table><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr>${R.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const DS_CL={kebersihan:'#12805c',security:'#1558d6',maintenance:'#d97706',unitusaha:'#7c3aed',ipl:'#db2777'};
+let dsD=null,dsSort='laporan';
+function dsChart(title,months,series){ // grafik batang berkelompok (SVG), tanpa pustaka luar
+ const W=340,H=176,pl=30,pr=6,pt=10,pb=24,iw=W-pl-pr,ih=H-pt-pb,n=months.length,mx=Math.max(1,...series.flatMap(x=>x.v)),top=Math.max(4,Math.ceil(mx/4)*4),gw=iw/n,bw=Math.max(3,Math.min(18,(gw-8)/Math.max(1,series.length)));
+ let g='';for(let i=0;i<=4;i++){const y=pt+ih-ih*i/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#e3e9f4"/><text x="${pl-4}" y="${y+3}" font-size="9" text-anchor="end" fill="#6b7a90">${Math.round(top*i/4)}</text>`}
+ months.forEach((m,i)=>{const x0=pl+i*gw+(gw-bw*series.length)/2;series.forEach((s,j)=>{const v=s.v[i]||0,h=v/top*ih;g+=`<rect x="${(x0+j*bw).toFixed(1)}" y="${(pt+ih-h).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${s.c}"><title>${esc(s.n)} · ${BLN[+m.slice(5,7)-1]} ${m.slice(0,4)}: ${v}</title></rect>`});
+  g+=`<text x="${(pl+i*gw+gw/2).toFixed(1)}" y="${H-8}" font-size="9" text-anchor="middle" fill="${i===n-1?'#1558d6':'#6b7a90'}" font-weight="${i===n-1?700:400}">${BLN[+m.slice(5,7)-1].slice(0,3)}</text>`});
+ return `<div style="margin:6px 0 10px"><b style="font-size:13px">${title}</b><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}</svg><div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px">${series.map(s=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${s.c};margin-right:4px"></i>${esc(s.n)}</span>`).join('')}</div></div>`}
+function dsRankDraw(){const e=$('#dsRank');if(!e||!dsD)return;const K=dsSort,O=dsD.absen.orang,md=['🥇','🥈','🥉'];
+ e.innerHTML=dsD.absen.tim.map(t=>{const L=O.filter(x=>x.timKey===t.tim).sort((a,b)=>(b[K]-a[K])||(b.hadir-a.hadir)||a.nama.localeCompare(b.nama));
+  return `<b style="font-size:13px">${esc(t.nama)}</b>`+dsT(['#','Petugas','Laporan kerja','Hari hadir','Tepat waktu','Tiket selesai'],L.map((x,i)=>[(x[K]>0&&i<3?md[i]:i+1),esc(x.nama),x.laporan,x.hadir,x.pctTepat+'%',x.tiketSelesai]))}).join('')||'<small>Belum ada data</small>'}
+const dsH=(ic,t,s)=>`<div class="rp-banner" style="margin:14px 0 8px"><span>${ic} ${t}</span><span style="font-weight:400;font-size:11pt">${s||''}</span></div>`;
+async function dash(){if(S.user.role==='user')return home();if(!dsB)dsB=tdy().slice(0,7);
+ $('#m').innerHTML='<div class="card" id="vw-dash">Memuat dashboard…</div>';
+ const r=await api('dashUtama',{bulan:dsB},null,1);if(!$('#vw-dash'))return;
+ if(!r.ok){$('#m').innerHTML=`<div class="card">${r.net?off_:'⚠ '+esc(r.msg||'Gagal memuat')}</div>`;return}
+ const d=r.data,k=d.kpi,A=d.absen,bl=BLN[+d.bulan.slice(5,7)-1]+' '+d.bulan.slice(0,4);
+ let h=`<div class="card"><b>🧭 Dashboard Utama</b><div class="row" style="grid-template-columns:1fr auto;gap:8px;align-items:center"><input type="month" value="${esc(d.bulan)}" max="${tdy().slice(0,7)}" onchange="dsB=this.value||dsB;dash()"><button class="o" style="width:auto;padding:12px 16px" onclick="dash()">⟳</button></div>
+  <small style="color:var(--g)">Periode ${bl} · hari ini ${esc(d.tanggal)}</small>
+  ${stat([['Hadir (24 jam)',k.hadir+'/'+k.anggota],['Laporan hari ini',k.laporanHariIni],['Tiket aktif',k.tiketAktif],['Telat respon',k.tiketTelat]])}</div>`;
+ dsD=d;const tr=d.tren,ser=(o,keys)=>keys.filter(t=>o[t]).map(t=>({n:tr.nama[t]||t,c:DS_CL[t]||'#6b7a90',v:o[t]}));
+ h+=dsH('📈','Tren 6 Bulan','sampai '+bl)+`<div class="card">${dsChart('Hari hadir per bulan',tr.bulan,ser(tr.hadir,Object.keys(tr.hadir)))}${dsChart('Laporan kerja per bulan',tr.bulan,ser(tr.kerja,Object.keys(tr.kerja)))}
+  ${dsChart('Tiket dibuat vs selesai per bulan',tr.bulan,[{n:'Dibuat',c:'#1558d6',v:tr.bulan.map((_,i)=>Object.values(tr.tiket).reduce((a,x)=>a+x.dibuat[i],0))},{n:'Selesai',c:'#12805c',v:tr.bulan.map((_,i)=>Object.values(tr.tiket).reduce((a,x)=>a+x.selesai[i],0))}])}</div>`;
+ // 1. Performance absen
+ h+=dsH('👥','Performance Absen Tim','toleransi telat '+d.toleransi+' mnt')+`<div class="card">${dsT(['Tim','Anggota','Hadir hari ini','Hari hadir (bulan)','Rata² / orang','Tepat waktu','Permit','OFF'],
+  A.tim.map(x=>[`<b>${esc(x.nama)}</b>`,x.anggota,x.hadirHariIni+'/'+x.anggota+dsBar(x.pctHariIni),x.hariHadir,x.rata,dsBar(x.pctTepat),x.permit,x.off]))}
+  <details style="margin-top:8px"><summary style="font-size:13px;color:var(--b);font-weight:600">Detail per petugas (${A.orang.length})</summary>${dsT(['Petugas','Tim','Hadir','Tepat waktu','Permit','OFF','Hari ini'],
+  A.orang.map(x=>[esc(x.nama),esc(x.tim),x.hadir,x.pctTepat+'%',x.permit,x.off,x.hariIni?'🟢':'⚪']))}</details></div>`;
+ // 2. Kerja tim
+ h+=dsH('🛠','Kerja Tim',bl)+`<div class="card">${d.kerja.map(x=>`<div class="news" style="font-size:13px"><b>${esc(x.nama)}</b><div class="row" style="grid-template-columns:repeat(3,1fr);margin:6px 0"><div class="stat"><b>${x.hariIni}</b>Hari ini</div><div class="stat"><b>${x.bulan}</b>Bulan ini</div><div class="stat"><b>${x.rata}</b>Rata² / orang</div></div>
+  Petugas aktif: <b>${x.aktif}/${x.anggota}</b>${dsBar(x.pctAktif)}</div>`).join('')||'<small>Belum ada data</small>'}</div>`;
+ // 3. Summary pekerjaan
+ h+=dsH('📋','Summary Pekerjaan Tim',bl)+`<div class="card">${d.targetKb.length?`<b style="font-size:13px">🎯 Capaian target Tim Kebersihan</b>${dsT(['Regu / Tugas','Target','Selesai','Capaian','Penilaian'],d.targetKb.map(x=>['Regu '+x.regu+' · '+esc(x.tugas),x.target,x.selesai,dsBar(x.pct),esc(x.rating||'-')]))}<hr class="np">`:''}
+  ${d.summary.map(x=>`<b style="font-size:13px">${esc(x.nama)}</b>${x.jenis.length?dsT(['Pekerjaan','Hari ini','Bulan ini','Blok'],x.jenis.map(j=>[esc(j.jenis),j.hariIni,j.bulan,j.blok||'-'])):'<p style="font-size:12px;color:var(--g);margin:2px 0 8px">Belum ada pekerjaan pada periode ini</p>'}`).join('')}</div>`;
+ // 4. Ticketing
+ h+=dsH('🎫','Ticketing Tim',bl)+`<div class="card">${dsT(['Tim','Baru','Ditugaskan','Diproses','Telat','Darurat','Dibuat','Selesai','Respon tepat','Rata² respon','Rata² durasi'],
+  d.tiket.map(x=>[`<b>${esc(x.nama)}</b>`,x.baru,x.ditugaskan,x.diproses,x.telat?`<b style="color:#d92d20">${x.telat}</b>`:0,x.darurat?`<b style="color:#d92d20">${x.darurat}</b>`:0,x.dibuat,x.selesai,dsBar(x.pctTepat),dsDu(x.avgRespon),dsDu(x.avgDurasi)]))}
+  <div class="row" style="grid-template-columns:1fr 1fr;margin-top:8px"><button class="o" onclick="go('lap')">📈 Laporan lengkap</button><button class="o" onclick="tkList()">📋 Daftar Tiket</button></div></div>`;
+ h+=dsH('🏆','Peringkat Petugas',bl)+`<div class="card"><label style="font-size:12px;color:var(--g)">Urutkan berdasarkan</label><select onchange="dsSort=this.value;dsRankDraw()"><option value="laporan"${dsSort==='laporan'?' selected':''}>Laporan kerja</option><option value="hadir"${dsSort==='hadir'?' selected':''}>Hari hadir</option><option value="pctTepat"${dsSort==='pctTepat'?' selected':''}>Tepat waktu</option><option value="tiketSelesai"${dsSort==='tiketSelesai'?' selected':''}>Tiket selesai</option></select><p style="font-size:12px;color:var(--g);margin:4px 0">Peringkat dihitung di dalam masing-masing tim, karena jenis dan jumlah pekerjaan tiap tim berbeda.</p><div id="dsRank"></div></div>`;
+ $('#m').innerHTML=h;dsRankDraw()}
 // ===== Auth =====
 function login_(){$('#m').innerHTML=`<div class="card" style="margin-top:40px;text-align:center"><div class="logo" style="margin:auto;width:64px;height:64px;font-size:32px;background:var(--b);color:#fff">S</div><h2 style="margin:8px 0 0;color:var(--b)">SIAGA</h2><p style="color:var(--g);margin-top:0">Respect, Respon, Report, Reaction</p>
 <input id="u" placeholder="Username" autocapitalize="none"><input id="p" type="password" placeholder="Password">${B('Masuk','doLogin')}</div>`;$('#nv').innerHTML='';$('#who').textContent=''}
 async function doLogin(b){const r=await api('login',{username:$('#u').value.trim(),hash:await sha($('#p').value)},b);if(r.ok){S=r;localStorage.siaga=JSON.stringify(S);start()}}
 function logout(){if(S&&S.token)api('logout',{},null,2);clearInterval(window.ri);clearInterval(window.si);$('#sy').style.display='none';$('#ac').style.display='none';localStorage.removeItem('siaga');S=null;login_()}
 function start(){cfg=S.cfg;$('#who').textContent=S.user.nama+' · '+S.user.role;
- const n=[['home','🏠','Beranda'],['absen','🕘','Absen'],['kerja',tm().ic,KL[S.user.tim]||'Kerja'],['rekap','📊','Rekap'],['lap','📈','Laporan']];
+ const n=[['home','🏠','Beranda'],...(S.user.role!=='user'?[['dash','🧭','Dashboard']]:[]),['absen','🕘','Absen'],['kerja',tm().ic,KL[S.user.tim]||'Kerja'],['rekap','📊','Rekap'],['lap','📈','Laporan']];
  if(S.user.role!=='user')n.push(['admin','⚙','Admin']);
  $('#nv').innerHTML=n.map(x=>`<a href="#" data-t="${x[0]}" onclick="go('${x[0]}');return false">${x[1]}<br>${x[2]}</a>`).join('');go('home');remindOn();offInit()}
-function go(t){if(S&&S.user.wajibGanti){pwForm(true);return}tab=t;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t==t));({home,absen,kerja,rekap,lap,admin})[t]()}
+function go(t){if(S&&S.user.wajibGanti){pwForm(true);return}tab=t;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t==t));({home,absen,kerja,rekap,lap,admin,dash})[t]()}
 // ===== Halaman =====
 const KL={kebersihan:'Kerja',security:'Tugas',maintenance:'Tiket',unitusaha:'Usaha',admin:'Tugas',ipl:'Tagih'},RT={kebersihan:['Kerja','Tiket'],admin:['Kerja'],security:['Patroli','Tamu','Kegiatan','LokasiTugas','Tiket'],maintenance:['Tiket'],unitusaha:['Usaha','Kerja'],ipl:['IPL']};
 const rekapTabs=()=>S.user.role!=='user'?['Absen','Kerja','Patroli','Usaha','Tiket','IPL','Tamu','Kegiatan','LokasiTugas']:['Absen',...(RT[S.user.tim]||['Kerja'])];
@@ -173,7 +219,7 @@ function dashHtml(d,u,T){const gb=(t,l)=>`<button onclick="go('${t}')">${l}</but
  if(u.tim==='ipl'){const p=d.ipl||{target:0,pct:0,realisasi:0,lunas:0,rumah:0,kunjungan:0,bulan:''};h+=`<div class="card"><b>💳 Target IPL ${p.bulan}</b>${p.target?`<div style="background:#e8f0ff;border-radius:6px;height:10px;margin:8px 0"><div style="width:${Math.min(100,p.pct)}%;background:${p.pct>=100?'#12805c':'var(--b)'};height:10px;border-radius:6px"></div></div>${stat([['Capaian',p.pct+'%'],['Terkumpul',rp(p.realisasi)],['Rumah lunas',p.lunas+'/'+p.rumah]])}<small>Kunjungan hari ini: ${p.kunjungan}</small>`:'<p style="font-size:13px;color:var(--g)">Belum ada target bulan ini. Hubungi SPV/Admin.</p>'}${gb('kerja','💳 Catat Penagihan')}</div>`}
  if(u.role!=='user'&&d.awas)h+=`<div class="card"><b>📋 Pengawasan</b>${stat([['Hadir (24 jam)',d.awas.hadir+'/'+d.awas.total],['Tiket aktif',d.awas.tiket],['Telat respon',d.awas.telat||0]])}<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="go('lap')">📈 Laporan</button><button class="o" onclick="go('admin')">⚙ Admin</button></div></div>`;
  return h}
-const NEED_VER=3.3; // versi Code.gs minimum yang dibutuhkan aplikasi ini
+const NEED_VER=3.4; // versi Code.gs minimum yang dibutuhkan aplikasi ini
 async function home(){let c=null;try{c=JSON.parse(localStorage.siagaHome||'null')}catch(e){}
  const empty={ok:true,berita:[],summary:{},dash:{},cached:1};
  if(c){c.cached=!navigator.onLine;await homeDraw(c)}else $('#m').innerHTML='<div class="card" id="vw-home">Memuat…</div>';
