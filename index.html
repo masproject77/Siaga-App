@@ -245,6 +245,7 @@ let kbD=null,kbSel=new Set(),kbAll=false,kbPre=false;
 try{kbD=JSON.parse(localStorage.siagaKb||'null')}catch(e){}
 const kbNk=s=>String(s||'').trim().toLowerCase(),KB_PER={'Potong Rumput':'b','Cek Saluran Air':'b','Potong Ranting':'b','Sapu Jalan':'m','Pengangkutan Sampah':'h'};
 const kbJenis=()=>$('#jn')?$('#jn').value:'Potong Rumput';
+const KB_SGL=['Potong Rumput','Cek Saluran Air','Potong Ranting'],kbSgl=j=>KB_SGL.includes(j); // pekerjaan ini: 1 blok per laporan
 function kbHariCalc(ds){const J=(kbD&&kbD.jadwal)||[],n=J.length||28,k=Math.round((Date.parse(ds+'T00:00:00Z')-Date.parse((kbD.mulai||'2026-11-02')+'T00:00:00Z'))/864e5),no=((k%n)+n)%n+1,x=J.find(r=>+r.no===no)||{},lib=/libur/i.test(x.kode||'')||!String(x.blok||'').trim();
  return{no,libur:lib,cluster:lib?'':String(x.cluster||'').trim(),bloks:lib?[]:String(x.blok).split(',').map(s=>s.trim()).filter(Boolean),regu:{1:x.regu1,2:x.regu2,3:x.regu3}}}
 function kbDone(j){return new Set(((kbD&&kbD.selesai&&kbD.selesai[j])||[]).map(kbNk))}
@@ -266,15 +267,21 @@ function kbChips(){if(!kbD||!(kbD.master||[]).length)return'<small style="color:
  const j=kbJenis(),D=kbDone(j),M=kbD.master,h=kbHariCalc(tdy()),hr=new Set(h.bloks.map(b=>kbNk(h.cluster+' - '+b))),L=kbAll||!hr.size?M:M.filter(b=>hr.has(b.key));let last='',o='';
  L.forEach(b=>{const i=M.indexOf(b);if(b.cluster!==last){last=b.cluster;o+=`<div class="kbh">${esc(b.cluster)}</div>`}
   o+=`<span class="kbc${kbSel.has(b.key)?' on':''}${D.has(b.key)?' dn':''}" data-i="${i}" onclick="kbT(${i})">${esc(b.blok)}${D.has(b.key)?' ✔':''}</span>`});return o}
-function kbCnt(){const M=(kbD&&kbD.master)||[],s=M.filter(b=>kbSel.has(b.key));const e=$('#kbCnt');if(e)e.innerHTML=s.length?`Terpilih <b>${s.length}</b> blok: ${esc(s.map(b=>b.label).join(', '))}`:'Belum ada blok dipilih'}
-function kbT(i){const b=kbD.master[i];kbSel.has(b.key)?kbSel.delete(b.key):kbSel.add(b.key);const e=document.querySelector('#kbChips [data-i="'+i+'"]');if(e)e.classList.toggle('on',kbSel.has(b.key));kbCnt()}
+function kbCnt(){const M=(kbD&&kbD.master)||[],s=M.filter(b=>kbSel.has(b.key));const e=$('#kbCnt');if(e)e.innerHTML=s.length?`Terpilih <b>${s.length}</b> blok: ${esc(s.map(b=>b.label).join(', '))}`:(kbSgl(kbJenis())?'Belum ada blok dipilih (pilih 1 blok)':'Belum ada blok dipilih')}
+function kbT(i){const b=kbD.master[i];
+ if(kbSgl(kbJenis())){const was=kbSel.has(b.key);kbSel.clear();document.querySelectorAll('#kbChips .kbc.on').forEach(e=>e.classList.remove('on'));if(!was)kbSel.add(b.key)}
+ else kbSel.has(b.key)?kbSel.delete(b.key):kbSel.add(b.key);const e=document.querySelector('#kbChips [data-i="'+i+'"]');if(e)e.classList.toggle('on',kbSel.has(b.key));kbCnt()}
+function kbJn(){const j=kbJenis();if(kbSgl(j)){if(kbSel.size>1)kbSel.clear()}
+ else if(!kbSel.size&&kbD){const h=kbHariCalc(tdy());h.bloks.forEach(b=>kbSel.add(kbNk(h.cluster+' - '+b)))}
+ kbRender()}
 function kbF(f){kbAll=!!f;kbRender()}
 function kbRender(){if(!$('#kbChips'))return;$('#kbHdr').innerHTML=kbHdr();$('#targetHint').innerHTML=kbHint();$('#kbChips').innerHTML=kbChips();kbCnt();
+ const lb=$('#kbLbl');if(lb)lb.textContent=kbSgl(kbJenis())?'Pilih 1 blok yang dikerjakan * (hanya 1 blok per laporan; ✔ = sudah selesai bulan ini)':'Blok yang dikerjakan * (ketuk untuk memilih; ✔ = sudah selesai pada periode ini)';
  const a=$('#kbB1'),b=$('#kbB2');if(a){a.className=kbAll?'o':'';b.className=kbAll?'':'o'}}
 async function kbLoad(){kbRender();const r=await api('kbJadwal',{},null,1);
  if(r&&r.ok){kbD=r.data;try{localStorage.siagaKb=JSON.stringify(kbD)}catch(e){}}
  if(!$('#kbChips'))return;
- if(!kbPre&&kbD){kbPre=true;const h=kbHariCalc(tdy());h.bloks.forEach(b=>kbSel.add(kbNk(h.cluster+' - '+b)))} // blok jadwal hari ini terpilih otomatis
+ if(!kbPre&&kbD){kbPre=true;if(!kbSgl(kbJenis())){const h=kbHariCalc(tdy());h.bloks.forEach(b=>kbSel.add(kbNk(h.cluster+' - '+b)))}} // blok jadwal hari ini terpilih otomatis
  kbRender()}
 function genHtml(T){
   if(S.user.tim==='kebersihan'){
@@ -284,21 +291,21 @@ function genHtml(T){
     return `<div class="card"><b>${T.ic} Laporan Pekerjaan: ${T.n}</b>
       <div id="kbHdr" style="background:#f0f7ff;border:1px solid #cce3ff;padding:8px 10px;border-radius:10px;font-size:12px;margin:8px 0;line-height:1.5"></div>
       <label style="${lb}">Pekerjaan *</label>
-      <select id="jn" onchange="kbRender()">${T.j.map(x=>`<option>${x}</option>`).join('')}</select>
+      <select id="jn" onchange="kbJn()">${T.j.map(x=>`<option>${x}</option>`).join('')}</select>
       <div id="targetHint" style="background:var(--b2);padding:8px 10px;border-radius:8px;font-size:12px;margin:6px 0;line-height:1.5"></div>
-      <label style="${lb}">Blok yang dikerjakan * (ketuk untuk memilih; ✔ = sudah selesai pada periode ini)</label>
+      <label style="${lb}" id="kbLbl">Blok yang dikerjakan *</label>
       <div class="row" style="grid-template-columns:1fr 1fr;margin:4px 0"><button type="button" class="" id="kbB1" onclick="kbF(0)">📅 Jadwal hari ini</button><button type="button" class="o" id="kbB2" onclick="kbF(1)">📋 Semua blok</button></div>
       <div id="kbChips" style="max-height:250px;overflow:auto;padding:2px"></div>
       <div id="kbCnt" style="font-size:12px;color:var(--g);margin:4px 0 8px"></div>
       <label style="${lb}">Blok / lokasi lain (opsional; wajib untuk Pembersihan Aliran Sungai)</label>
       <input id="blk" placeholder="Contoh: Sungai Belakang RT 03">
 
-      <label style="${lb}">Foto SEBELUM Pekerjaan * (kamera langsung, tanpa lokasi GPS)</label>
-      <button class="o" onclick="kjSnap(this,'seb')"><span class="sp"></span>📷 Ambil Foto SEBELUM</button>
+      <label style="${lb}">Foto SEBELUM Pekerjaan * (kamera atau galeri, tanpa lokasi GPS)</label>
+      <div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="kjSnap(this,'seb')"><span class="sp"></span>📷 Kamera</button><button class="o" onclick="kjGal(this,'seb')"><span class="sp"></span>🖼 Galeri</button></div>
       <div id="kjfs1" style="font-size:12px;color:var(--g);margin-bottom:6px">Status foto sebelum: Belum diambil</div>
 
-      <label style="${lb}">Foto SESUDAH Pekerjaan * (kamera langsung, tanpa lokasi GPS)</label>
-      <button class="o" onclick="kjSnap(this,'ses')"><span class="sp"></span>📷 Ambil Foto SESUDAH</button>
+      <label style="${lb}">Foto SESUDAH Pekerjaan * (kamera atau galeri, tanpa lokasi GPS)</label>
+      <div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="kjSnap(this,'ses')"><span class="sp"></span>📷 Kamera</button><button class="o" onclick="kjGal(this,'ses')"><span class="sp"></span>🖼 Galeri</button></div>
       <div id="kjfs2" style="font-size:12px;color:var(--g);margin-bottom:6px">Status foto sesudah: Belum diambil</div>
 
       <textarea id="kt" placeholder="Catatan pekerjaan / kendala lapangan (opsional)"></textarea>
@@ -307,20 +314,27 @@ function genHtml(T){
   }
   return `<div class="card"><b>${T.ic} Laporan Pekerjaan: ${T.n}</b><select id="jn">${T.j.map(x=>`<option>${x}</option>`).join('')}</select>${T.rumah?'<input id="rm" placeholder="Blok / No. Rumah (contoh: B-12)">':''}${T.nilai?'<input id="nl" type="number" inputmode="numeric" min="0" placeholder="Nominal (Rp)">':''}<textarea id="kt" placeholder="Catatan"></textarea>${S.user.tim==='unitusaha'?usFotoBox():''}${B(S.user.tim==='unitusaha'?'💾 Simpan Laporan':'📷 Foto & Kirim','kirimKerja')}</div>`;
 }
+function kjSet(w,f,src){
+  if(w==='seb'){kjFotoSeb=f;$('#kjfs1').innerHTML='Status foto sebelum: <b style="color:#12805c">✔ Terlampir ('+src+')</b>';}
+  else{kjFotoSes=f;$('#kjfs2').innerHTML='Status foto sesudah: <b style="color:#12805c">✔ Terlampir ('+src+')</b>';}
+}
 async function kjSnap(b,w){
   b.classList.add('busy');
-  try{
-    const f=await shot(null);
-    if(f){
-      if(w==='seb'){kjFotoSeb=f;$('#kjfs1').innerHTML='Status foto sebelum: <b style="color:#12805c">✔ Terlampir</b>';}
-      else{kjFotoSes=f;$('#kjfs2').innerHTML='Status foto sesudah: <b style="color:#12805c">✔ Terlampir</b>';}
-    }
-  }finally{b.classList.remove('busy')}
+  try{const f=await shot(null);if(f)kjSet(w,f,'kamera')}
+  finally{b.classList.remove('busy')}
+}
+async function kjGal(b,w){ // unggah dari galeri HP (diberi watermark + tanda [GALERI])
+  b.classList.add('busy');
+  try{const c=await pickCanvas();if(!c)return;wmark(c,null,' [GALERI]');kjSet(w,c.toDataURL('image/jpeg',camQ),'galeri')}
+  finally{b.classList.remove('busy')}
 }
 async function kirimKerjaKebersihan(b){
   const j=$('#jn').value,M=(kbD&&kbD.master)||[],pil=M.filter(x=>kbSel.has(x.key)),lain=($('#blk')?$('#blk').value:'').trim(),
    piket=j==='Pengangkutan Sampah'&&kbD&&kbHariCalc(tdy()).libur;
   if(j==='Pembersihan Aliran Sungai'&&!lain)return toast('⚠ Isi titik / segmen sungai pada kolom lokasi lain');
+  if(kbSgl(j)){const tot=pil.length+(lain?1:0);
+   if(!tot)return toast('⚠ Pilih 1 blok yang dikerjakan');
+   if(tot>1)return toast('⚠ '+j+' hanya 1 blok per laporan. Kirim laporan terpisah untuk tiap blok')}
   if(!pil.length&&!lain&&!piket)return toast('⚠ Pilih blok yang dikerjakan (atau isi lokasi lain)');
   if(!kjFotoSeb)return toast('⚠ Foto SEBELUM pekerjaan wajib diambil');
   if(!kjFotoSes)return toast('⚠ Foto SESUDAH pekerjaan wajib diambil');
