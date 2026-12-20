@@ -70,6 +70,9 @@ table.rp-t tbody tr:nth-child(even) td{background:#f5f8fd}table.rp-t tr.rp-foot 
 .qv.hit .qf i{border-color:#3dd68c}.qv.hit .qf{animation:qp .45s}.qv.hit .qln{display:none}@keyframes qp{50%{transform:translate(-50%,-50%) scale(1.06)}}
 .qst{position:absolute;left:10px;right:10px;bottom:10px;background:#000b;color:#fff;border-radius:10px;padding:7px 10px;font-size:13px;text-align:center}.qst.err{background:#d92d20e6}
 .pkm{font-size:13px;color:var(--g);margin:4px 0 10px;min-height:18px}.pkm.ok{color:#12805c;font-weight:700}.pkm.bad{color:#d92d20;font-weight:700}
+.pgs{font-size:13px;padding:10px 12px;border-radius:12px;background:#eef1f6;color:var(--g);margin:6px 0 10px;line-height:1.5}.pgs.ok{background:#e6f6ec;color:#12805c;font-weight:600}.pgs.bad{background:#fde8e6;color:#d92d20;font-weight:600}.pgs small{font-weight:400}
+.pbtn{width:100%;font-size:16px;padding:14px;margin:0 0 6px}.pbtn:disabled{background:#c9d0db;color:#7b8594;box-shadow:none;cursor:not-allowed}
+.ptl{margin-top:8px;font-size:13px}.ptl>div{display:flex;justify-content:space-between;padding:7px 4px;border-top:1px solid #e3e8f0;color:var(--g)}.ptl>div.in{color:#12805c;font-weight:700}
 .pvo{position:fixed;inset:0;z-index:9999;background:rgba(8,16,36,.62);display:flex;align-items:center;justify-content:center;padding:16px;animation:pvf .2s}
 @keyframes pvf{from{opacity:0}}
 .pvc{width:100%;max-width:380px;background:#fff;border-radius:18px;padding:18px 18px 16px;box-shadow:0 20px 60px #0007;animation:pvu .25s}@keyframes pvu{from{transform:translateY(14px);opacity:.4}}
@@ -443,57 +446,38 @@ async function kirimKerja(b){const T=tm(),uu=isUU();
   ['#rm','#nl','#kt'].forEach(s=>{const e=$(s);if(e)e.value=''});if(uu){usF='';usFotoRender()}
   await P.ok('Laporan tersimpan')}
  catch(e){P.fail('Gagal, coba lagi')}}
-// ===== Patroli: pilih Scan QR (preview kamera) atau Input Kode Titik + progres submit beranimasi =====
-let pm=localStorage.siagaPatMode||'scan',PSC=null,pgp=null,pgt=0;
+// ===== Patroli otomatis berdasarkan radius: tombol kamera aktif hanya bila petugas berada di dalam radius salah satu titik =====
+let PW=null,PPOS=null,pbusy=false;
 const slp=ms=>new Promise(r=>setTimeout(r,ms));
 const titikList=()=>{try{return JSON.parse(localStorage.siagaTitik||'[]')}catch(e){return[]}};
-const patGps=()=>{if(pgp&&Date.now()-pgt<15000)return pgp;pgt=Date.now();return pgp=gps().catch(e=>{pgp=null;throw e})}; // GPS dipanaskan saat scan dimulai
-function patResolve(txt){const L=titikList(),s=String(txt||'').trim(),lc=x=>String(x==null?'':x).trim().toLowerCase();
- if(!s)return{raw:'',T:null,kode:'',known:L.length>0};
- let T=L.find(t=>lc(t.kode)===lc(s))||L.find(t=>t.nama&&lc(t.nama)===lc(s));
- if(!T){const tk=s.split(/[^A-Za-z0-9_-]+/).filter(Boolean);T=L.find(t=>tk.some(k=>lc(k)===lc(t.kode)))}
- return{raw:s,T:T||null,kode:T?String(T.kode):s,known:L.length>0}}
-function patrol(){pm='scan';sm='pat';secUI()}
+const patRad=()=>+cfg.radius||100;
+// titik yang punya koordinat valid, diurutkan dari yang terdekat dengan posisi g
+function patNear(g){return titikList().filter(t=>t.lat!==''&&t.lat!=null&&t.lng!==''&&t.lng!=null&&!isNaN(+t.lat)&&!isNaN(+t.lng)).map(t=>({t:t,d:hav(g.lat,g.lng,+t.lat,+t.lng)})).sort((x,y)=>x.d-y.d)}
+function patrol(){sm='pat';secUI()}
 function patrolUI(){patStop();if(S.user.patroli==='tidak')return $('#sc').innerHTML='<div class="card">Anda tidak terdaftar sebagai petugas patroli. Hubungi SPV/Admin.</div>';
  patStat().then(d=>{const e=$('#ps');if(e)e.innerHTML=d.map(chip).join('')||'Belum ada titik'});
- $('#sc').innerHTML=`<div id="vw-pat"><div class="card"><b>Status Patroli per Blok</b><div id="ps">Memuat…</div></div><div class="card"><b>Patroli Rutin</b><p style="color:var(--g);font-size:13px;margin:4px 0">Setiap ${cfg.interval_patroli_jam} jam, wajib tiap blok. Pilih cara mencatat titik patroli. GPS dan foto bukti tetap wajib.</p>
- <div class="seg"><button class="${pm==='scan'?'on':''}" onclick="patMode('scan')">📷 Scan QR Code</button><button class="${pm==='kode'?'on':''}" onclick="patMode('kode')">⌨ Input Kode Titik</button></div><div id="pat-body"></div></div></div>`;patBody()}
-function patMode(m){patStop();pm=m;localStorage.siagaPatMode=m;patBody(true)}
-function patBody(sync){const e=$('#pat-body');if(!e)return;if(sync)document.querySelectorAll('.seg button').forEach((b,i)=>b.classList.toggle('on',(i===0)===(pm==='scan')));
- if(pm==='scan')e.innerHTML=`<div class="qv" id="qv"><video id="qvid" playsinline muted></video><div class="qf"><i></i><i></i><i></i><i></i><span class="qln"></span></div><div class="qph" id="qph"><span>📷</span>Kamera belum aktif</div><div class="qst" id="qst">Tekan <b>Mulai Scan</b> untuk membuka kamera</div></div>
-  <div class="row" style="grid-template-columns:1fr auto auto"><button id="qgo" onclick="patStart()">▶ Mulai Scan</button><button class="o" id="qtc" style="display:none;width:auto" onclick="patTorch()">🔦</button><button class="o" id="qstop" style="display:none;width:auto" onclick="patStop(1)">■ Stop</button></div>
-  <small style="color:var(--g)">Arahkan kamera ke QR Code di titik patroli. Tidak terbaca? Pilih <b>Input Kode Titik</b>.</small>`;
- else e.innerHTML=`<label style="font-size:12px;color:var(--g)">Kode titik patroli</label><input id="pk" list="pkl" placeholder="Contoh: PTR-001" autocomplete="off" autocapitalize="characters" oninput="patMatch()" onkeydown="if(event.key==='Enter')patKode()"><datalist id="pkl">${titikList().map(t=>`<option value="${esc(t.kode)}">${esc((t.nama||'')+(t.blok?' · Blok '+t.blok:''))}</option>`).join('')}</datalist>
-  <div id="pkm" class="pkm">Ketik atau pilih kode titik patroli.</div><button id="pkb" onclick="patKode()" disabled>Lanjut ➜ Foto &amp; Kirim</button>`}
-function patMatch(){const v=($('#pk')||{value:''}).value,R=patResolve(v),m=$('#pkm'),b=$('#pkb');if(!m)return;
- if(!R.raw){m.className='pkm';m.textContent='Ketik atau pilih kode titik patroli.';b.disabled=true}
- else if(R.T){m.className='pkm ok';m.textContent='✓ '+(R.T.nama||R.T.kode)+(R.T.blok?' · Blok '+R.T.blok:'');b.disabled=false}
- else if(R.known){m.className='pkm bad';m.textContent='✕ Kode tidak dikenal';b.disabled=true}
- else{m.className='pkm';m.textContent='Daftar titik belum tersimpan di HP; kode akan diperiksa server.';b.disabled=false}}
-function patKode(){const v=($('#pk')||{value:''}).value.trim();if(!v)return toast('⚠ Isi kode titik patroli');patProses(v,'kode')}
-// ---- scanner kamera ----
-function qSet(t,err){const e=$('#qst');if(e){e.innerHTML=t;e.className='qst'+(err?' err':'')}}
-async function patStart(){patStop();const v=$('#qvid');if(!v)return;qSet('Membuka kamera…');
- let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}
- catch(e){return qSet('⚠ Kamera tidak bisa dibuka'+(e&&e.name==='NotAllowedError'?' (izin kamera ditolak)':'')+'. Gunakan <b>Input Kode Titik</b>.',1)}
- v.srcObject=st;try{await v.play()}catch(e){}
- const tr=st.getVideoTracks()[0],cap=tr&&tr.getCapabilities?tr.getCapabilities():{};PSC={st,v,on:1,tr,torch:false,t:0};
- $('#qv').classList.add('on');$('#qph').style.display='none';$('#qgo').style.display='none';$('#qstop').style.display='';if(cap.torch)$('#qtc').style.display='';
- patGps().catch(()=>{}); // panaskan GPS selagi scan
- let det=null;if('BarcodeDetector'in window){try{det=new BarcodeDetector({formats:['qr_code','code_128']})}catch(e){try{det=new BarcodeDetector()}catch(e2){det=null}}}
- const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});qSet('Arahkan kamera ke QR Code…');
- const loop=async()=>{const P=PSC;if(!P||!P.on)return;if(!document.body.contains(v))return patStop();
-  try{if(v.readyState>=2&&v.videoWidth){let txt=null;
-    if(det){const r=await det.detect(v).catch(()=>[]);if(r&&r[0])txt=r[0].rawValue}
-    if(!txt&&window.QRDEC){const k=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight));cv.width=Math.round(v.videoWidth*k);cv.height=Math.round(v.videoHeight*k);cx.drawImage(v,0,0,cv.width,cv.height);const d=cx.getImageData(0,0,cv.width,cv.height);txt=QRDEC.decode(d.data,cv.width,cv.height)}
-    if(txt)return patHit(txt)}}catch(e){}
-  if(PSC===P&&P.on)P.t=setTimeout(loop,det?120:200)};
- loop()}
-function patHit(txt){const P=PSC;if(!P||!P.on)return;P.on=false;navigator.vibrate&&navigator.vibrate(80);const q=$('#qv');if(q)q.classList.add('hit');qSet('✓ QR terbaca');
- setTimeout(()=>{patStop();patProses(txt,'scan')},260)}
-function patStop(manual){const P=PSC;PSC=null;if(P){P.on=false;clearTimeout(P.t);try{P.st.getTracks().forEach(t=>t.stop())}catch(e){}}if(manual&&$('#pat-body'))patBody()}
-async function patTorch(){const P=PSC;if(!P||!P.tr)return;try{P.torch=!P.torch;await P.tr.applyConstraints({advanced:[{torch:P.torch}]})}catch(e){toast('⚠ Lampu kilat tidak didukung')}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)patStop(1)});
+ $('#sc').innerHTML=`<div class="card"><b>Status Patroli per Blok</b><div id="ps">Memuat…</div></div><div class="card"><b>Patroli Rutin</b><p style="color:var(--g);font-size:13px;margin:4px 0 8px">Setiap ${cfg.interval_patroli_jam} jam, wajib tiap blok. Datangi titik patroli: tombol kamera aktif otomatis saat Anda berada dalam radius ${patRad()} m dari titik. Titik yang tercatat adalah titik terdekat dari posisi Anda.</p>
+ <div id="pgs" class="pgs">Mencari sinyal GPS…</div><button id="pbtn" class="pbtn" disabled onclick="patFoto()">📷 Menunggu GPS…</button><div id="ptl"></div></div>`;
+ if(!titikList().length)api('titik',{},null,2).then(r=>{if(r.ok){localStorage.siagaTitik=JSON.stringify(r.data);patRender()}});
+ patWatch()}
+function patWatch(){if(PW!=null)return;if(!navigator.geolocation)return patRender('nogps');
+ PW=navigator.geolocation.watchPosition(p=>{const c=p.coords;PPOS={lat:c.latitude,lng:c.longitude,acc:c.accuracy,fake:c.accuracy===0};patRender()},
+  e=>{if(e&&e.code===3)return;PPOS=null;patRender(e&&e.code===1?'denied':'err')},{enableHighAccuracy:true,maximumAge:2000,timeout:20000})}
+function patStop(){if(PW!=null){try{navigator.geolocation.clearWatch(PW)}catch(e){}PW=null}}
+function patRender(err){const b=$('#pbtn');if(!b)return patStop(); // halaman sudah ditinggalkan: hentikan GPS
+ const s=$('#pgs'),L=$('#ptl'),R=patRad(),set=(on,t)=>{b.disabled=!on;b.textContent=t},st=(c,h)=>{s.className='pgs '+c;s.innerHTML=h};
+ if(err==='nogps'){st('bad','⚠ Perangkat tidak mendukung GPS');return set(0,'📷 GPS tidak tersedia')}
+ if(err==='denied'){st('bad','⚠ Izin lokasi ditolak. Aktifkan izin lokasi untuk aplikasi ini di pengaturan browser/HP.');return set(0,'📷 Izin lokasi diperlukan')}
+ if(err||!PPOS){st('',err?'⚠ GPS tidak terbaca. Aktifkan GPS Anda.':'Mencari sinyal GPS…');return set(0,'📷 Menunggu GPS…')}
+ if(!titikList().length){st('bad','Daftar titik patroli belum tersedia. Buka online sekali untuk mengunduhnya.');return set(0,'📷 Titik belum tersedia')}
+ const N=patNear(PPOS);if(!N.length){st('bad','Titik patroli belum memiliki koordinat. Hubungi Admin.');return set(0,'📷 Titik belum berkoordinat')}
+ const n=N[0],ac='GPS ±'+Math.round(PPOS.acc)+' m';
+ if(PPOS.fake){st('bad','⚠ Lokasi palsu (Fake GPS) terdeteksi. Matikan aplikasi lokasi palsu.');return set(0,'📷 Lokasi palsu terdeteksi')}
+ const nm=esc(n.t.nama||n.t.kode)+(n.t.blok?' · Blok '+esc(n.t.blok):'');
+ if(n.d<=R){st('ok','✓ Dalam radius <b>'+nm+'</b> · '+Math.round(n.d)+' m <small>('+ac+')</small>');set(!pbusy,pbusy?'⏳ Memproses…':'📷 Foto Patroli · '+(n.t.nama||n.t.kode))}
+ else{st('bad','Di luar radius. Titik terdekat: <b>'+nm+'</b> · '+Math.round(n.d)+' m (maks '+R+' m) <small>('+ac+')</small>');set(0,'📷 Di luar radius titik')}
+ L.innerHTML='<div class="ptl">'+N.slice(0,6).map(x=>`<div class="${x.d<=R?'in':''}"><span>${x.d<=R?'✓ ':''}${esc(x.t.nama||x.t.kode)}${x.t.blok?' <small>Blok '+esc(x.t.blok)+'</small>':''}</span><b>${Math.round(x.d)} m</b></div>`).join('')+'</div>'}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)patStop();else if($('#pbtn'))patWatch()});
 // ---- overlay progres submit ----
 function patOv(steps){const o=document.getElementById('pvo');if(o)o.remove();const d=document.createElement('div');d.id='pvo';d.className='pvo';
  d.innerHTML=`<div class="pvc"><div class="pvh"><b id="pvt">Memproses Patroli</b><small id="pvs">Mohon tunggu, jangan tutup layar</small></div><div class="pvb"><div class="pvbar" id="pvbar"></div></div><div class="pvp" id="pvp">0%</div>
@@ -510,31 +494,32 @@ function patOv(steps){const o=document.getElementById('pvo');if(o)o.remove();con
   fail(msg,retry){O.end('err','Tidak berhasil',msg,'<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="patOvClose()">Tutup</button><button onclick="patOvClose();patRetry()">Coba lagi</button></div>')}};
  O.pct(5);return O}
 const patOvClose=()=>{const o=document.getElementById('pvo');if(o)o.remove()};
-function patRetry(){if(pm==='scan')patStart();else{const e=$('#pk');if(e){e.focus();e.select()}}}
-// ---- alur utama: validasi -> GPS -> foto -> simpan -> kirim ----
-async function patProses(txt,via){
- const O=patOv(['Kode titik diterima','Memeriksa lokasi (GPS)','Mengambil foto bukti','Menyimpan laporan','Mengirim ke server']);let nama='';
+function patRetry(){patFoto()}
+// ---- alur utama: GPS segar -> titik terdekat dalam radius -> foto -> simpan -> kirim ----
+async function patFoto(){
+ if(pbusy)return;pbusy=true;patRender();
+ const O=patOv(['Memeriksa lokasi (GPS)','Mengambil foto bukti','Menyimpan laporan','Mengirim ke server']);let nama='';
  try{
-  O.set(0,'run');await slp(350);const R=patResolve(txt);
-  if(R.known&&!R.T)return O.set(0,'err','Kode tidak dikenal'),O.fail('Kode “'+esc(R.raw.slice(0,40))+'” tidak ada di daftar titik patroli. Periksa kode atau scan titik yang benar.');
-  nama=R.T?(R.T.nama||R.kode):R.kode;O.set(0,'ok',nama+(R.T&&R.T.blok?' · Blok '+R.T.blok:''));O.pct(15);
-  O.set(1,'run','Mencari sinyal GPS…');let g;try{g=await patGps()}catch(e){return O.set(1,'err','GPS tidak aktif'),O.fail('GPS tidak dapat dibaca. Aktifkan GPS dan izin lokasi lalu coba lagi.')}
-  if(g.fake)return O.set(1,'err','GPS palsu'),O.fail('Lokasi palsu (Fake GPS) terdeteksi. Matikan aplikasi lokasi palsu lalu coba lagi.');
-  let jarak=null;if(R.T&&R.T.lat!==''&&R.T.lat!=null&&!isNaN(+R.T.lat)){jarak=hav(g.lat,g.lng,+R.T.lat,+R.T.lng);
-   if(jarak>cfg.radius)return O.set(1,'err',Math.round(jarak)+' m dari titik'),O.fail('Di luar radius titik: '+Math.round(jarak)+' m (maksimal '+cfg.radius+' m). Dekati titik patroli lalu coba lagi.')}
-  O.set(1,'ok',jarak==null?'GPS terkunci':Math.round(jarak)+' m dari titik');O.pct(35);
-  O.set(2,'run','Menyiapkan kamera foto…');await slp(200);O.hide();const f=await shot(g);O.show();
-  if(!f)return O.set(2,'err','Dibatalkan'),O.fail('Foto bukti dibatalkan. Foto dari kamera wajib untuk patroli.');
-  O.set(2,'ok','Foto tersimpan');O.pct(60);
-  O.set(3,'run');const r=await sendQ('patroli',{kode:R.kode,lat:g.lat,lng:g.lng,foto:f},null,true);await slp(250);O.set(3,'ok','Tersimpan di HP');O.pct(75);
-  if(!navigator.onLine){O.set(4,'wait','Offline');pgp=null;return O.done('Patroli '+esc(nama)+' tersimpan. Terkirim otomatis saat online.',1)}
-  O.set(4,'run','Menghubungi server…');const t0=Date.now();let tries=0,it;
+  O.set(0,'run','Mengunci lokasi…');let g;try{g=await gps()}catch(e){return O.set(0,'err','GPS tidak aktif'),O.fail('GPS tidak dapat dibaca. Aktifkan GPS dan izin lokasi lalu coba lagi.')}
+  if(g.fake)return O.set(0,'err','GPS palsu'),O.fail('Lokasi palsu (Fake GPS) terdeteksi. Matikan aplikasi lokasi palsu lalu coba lagi.');
+  const N=patNear(g),n=N[0],R=patRad();
+  if(!n)return O.set(0,'err','Titik tidak ada'),O.fail('Titik patroli belum memiliki koordinat. Hubungi Admin.');
+  if(n.d>R)return O.set(0,'err',Math.round(n.d)+' m dari titik'),O.fail('Di luar radius titik. Titik terdekat: <b>'+esc(n.t.nama||n.t.kode)+'</b> ('+Math.round(n.d)+' m, maksimal '+R+' m). Dekati titik patroli lalu coba lagi.');
+  nama=n.t.nama||String(n.t.kode);const jarak=n.d;
+  O.set(0,'ok',nama+(n.t.blok?' · Blok '+n.t.blok:'')+' · '+Math.round(jarak)+' m');O.pct(30);
+  O.set(1,'run','Menyiapkan kamera foto…');await slp(200);O.hide();const f=await shot(g);O.show();
+  if(!f)return O.set(1,'err','Dibatalkan'),O.fail('Foto bukti dibatalkan. Foto dari kamera wajib untuk patroli.');
+  O.set(1,'ok','Foto tersimpan');O.pct(60);
+  // server menentukan ulang titik terdekat dari koordinat; "kode" hanya dipakai status blok saat offline
+  O.set(2,'run');const r=await sendQ('patroli',{kode:n.t.kode,lat:g.lat,lng:g.lng,foto:f},null,true);await slp(250);O.set(2,'ok','Tersimpan di HP');O.pct(75);
+  if(!navigator.onLine){O.set(3,'wait','Offline');return O.done('Patroli '+esc(nama)+' tersimpan. Terkirim otomatis saat online.',1)}
+  O.set(3,'run','Menghubungi server…');const t0=Date.now();let tries=0,it;
   do{if(!syncing&&tries<3){tries++;sync(null,0,true)}await slp(400);it=(await qAll()).find(x=>x.uid===r.uid)}while(it&&it.st!=='rej'&&Date.now()-t0<10000);
-  if(!it){O.set(4,'ok','Diterima server');O.done('Patroli <b>'+esc(nama)+'</b> tercatat'+(jarak==null?'':' · '+Math.round(jarak)+' m dari titik'))}
-  else if(it.st==='rej'){await qDel(it.uid);badge();return O.set(4,'err','Ditolak'),O.fail('Server menolak: '+esc(it.err||'data tidak valid'))}
-  else{O.set(4,'wait','Menunggu koneksi');O.done('Patroli '+esc(nama)+' tersimpan. Terkirim otomatis ≤3 menit atau tekan ⟳ Sinkronkan.',1)}
+  if(!it){O.set(3,'ok','Diterima server');O.done('Patroli <b>'+esc(nama)+'</b> tercatat · '+Math.round(jarak)+' m dari titik')}
+  else if(it.st==='rej'){await qDel(it.uid);badge();return O.set(3,'err','Ditolak'),O.fail('Server menolak: '+esc(it.err||'data tidak valid'))}
+  else{O.set(3,'wait','Menunggu koneksi');O.done('Patroli '+esc(nama)+' tersimpan. Terkirim otomatis ≤3 menit atau tekan ⟳ Sinkronkan.',1)}
  }catch(e){O.fail('Terjadi kesalahan: '+esc((e&&e.message)||e))}
- finally{pgp=null;if(pm==='scan'&&$('#pat-body'))patBody();try{patStat().then(d=>{const e=$('#ps');if(e)e.innerHTML=d.map(chip).join('')||'Belum ada titik';const h=$('#hps');if(h)h.innerHTML=d.map(chip).join('')||'Belum ada titik'})}catch(e){}}}
+ finally{pbusy=false;patRender();try{patStat().then(d=>{const e=$('#ps');if(e)e.innerHTML=d.map(chip).join('')||'Belum ada titik';const h=$('#hps');if(h)h.innerHTML=d.map(chip).join('')||'Belum ada titik'})}catch(e){}}}
 
 let rt='Absen',rd=[],rtm='';
 // ===== Rekap: detail transaksi per user, preview + export PDF (A4 Landscape) & XLSX =====
@@ -601,7 +586,7 @@ function remindOn(){clearInterval(window.ri);if(S.user.tim!=='security')return;i
 const IPLS=[]; // harus dibuat sebelum FORM
 const FORM={
  Users:[['username','Username'],['pass','Password (kosongkan = tidak diubah)','password'],['nama','Nama lengkap'],['role','Role','select',['user','spv','admin']],['grup','Grup'],['tim','Tim','select',['kebersihan','security','maintenance','unitusaha','admin','ipl']],['patroli','Petugas patroli (khusus security)','select',['ya','tidak']]],
- Setting:[['key','Pengaturan','select',['pos_security','lokasi_nama','lokasi_lat','lokasi_lng','lokasi2_nama','lokasi2_lat','lokasi2_lng','radius','jam_masuk','jam_pulang','shift_security','total_titik','interval_patroli_jam','shift_pagi','shift_malam','jumlah_kartu_tamu','backup_simpan','sla_darurat','sla_tinggi','sla_sedang','sla_rendah','retensi_foto_id_hari','kb_mulai']],['value','Nilai (jam format 07:00; kb_mulai = tanggal H1 format 2026-11-02; lokasi2_* = titik absen kedua, kosongkan bila tidak dipakai; pos_security = daftar pos dipisah titik koma)']],
+ Setting:[['key','Pengaturan','select',['pos_security','lokasi_nama','lokasi_lat','lokasi_lng','lokasi2_nama','lokasi2_lat','lokasi2_lng','radius','jam_masuk','jam_pulang','shift_security','total_titik','interval_patroli_jam','shift_pagi','shift_malam','jumlah_kartu_tamu','daftar_kartu_tamu','backup_simpan','sla_darurat','sla_tinggi','sla_sedang','sla_rendah','retensi_foto_id_hari','kb_mulai']],['value','Nilai (jam format 07:00; kb_mulai = tanggal H1 format 2026-11-02; lokasi2_* = titik absen kedua, kosongkan bila tidak dipakai; pos_security = daftar pos dipisah titik koma; daftar_kartu_tamu = nomor kartu tamu dipisah titik koma, contoh A01;A02;A03, kosongkan = otomatis TAMU-01 sampai jumlah_kartu_tamu)']],
  Titik:[['kode','Kode barcode'],['nama','Nama titik'],['blok','Blok'],['lat','Latitude'],['lng','Longitude']],
  Grup:[['grup','Nama grup'],['member','Anggota (username, pisah koma)']],
  Piket:[['tanggal','Tanggal','date'],['shift','Shift','select',['Pagi','Malam','OFF','Siang','24 Jam']],['user','Petugas (username)'],['backup','Backup bila berhalangan']],
@@ -911,7 +896,7 @@ async function lKbp(){
 // ===== Security: Buku Tamu & Patroli =====
 let sm='tamu',TM=[],tmF={tamu:'',id:''},tmG=null;
 const jm=t=>/Z$/.test(String(t))?new Date(t).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}):fmt(String(t)).slice(11);
-function secUI(){const tabs=[['tamu','👥 Tamu'],['kg','📋 Kegiatan'],['pat','🛡 Patroli']];
+function secUI(){patStop();const tabs=[['tamu','👥 Tamu'],['kg','📋 Kegiatan'],['pat','🛡 Patroli']];
  $('#m').innerHTML=`<div class="card"><div class="row" style="grid-template-columns:repeat(3,1fr)">${tabs.map(t=>`<button class="${sm===t[0]?'':'o'}" onclick="sm='${t[0]}';secUI()">${t[1]}</button>`).join('')}</div></div><div id="sc"></div>`;({tamu:tamuUI,kg:kgUI,pat:patrolUI})[sm]()}
 let QN=0;
 const myQ=async()=>(await qAll()).filter(x=>x.user===S.user.username);
@@ -927,13 +912,15 @@ async function tamuUI(){const Q=await myQ();QN=Q.length;let L=null;try{L=JSON.pa
  else if(!L&&r.net&&$('#vw-tamu')){TM=tamuMerge([],Q);tamuRender('📴 Belum ada koneksi.')}}
 function tamuRender(c){const dl=TM.filter(t=>t.status==='Di dalam'),hr=TM.filter(t=>t.status!=='Di dalam'),
  card=t=>`<div class="news" onclick="tamuDetail('${t.uid}')" style="cursor:pointer;font-size:13px"><b>${esc(t.nama)}</b> · ${esc(t.keperluan)}${t.kartu?' · 🪪 '+esc(t.kartu):''}<br><small>→ ${esc(t.tujuan)} · masuk ${jm(t.ts)}${t.status==='Keluar'?' · keluar '+(String(t.ts_keluar).includes('menunggu')?'(sinkron)':jm(t.ts_keluar)):''}${t.pending?' · ⏳ menunggu sinkron':''}</small></div>`;
- $('#sc').innerHTML=`<div id="vw-tamu"><button class="big" onclick="tamuForm()">➕ CATAT TAMU BARU</button>${qbar()}<p style="font-size:12px;color:var(--g);margin:2px 0">🪪 Kartu TAMU terpakai: ${dl.filter(t=>t.kartu).length}/${+(cfg.jumlah_kartu_tamu||30)}</p>${c?`<p style="font-size:12px">${c}</p>`:''}<div class="card"><b>🟢 Tamu di dalam (${dl.length})</b>${dl.map(card).join('')||'<small>Tidak ada tamu di dalam</small>'}</div><div class="card"><b>Riwayat terakhir</b>${hr.slice(0,30).map(card).join('')||'<small>Belum ada</small>'}</div></div>`}
+ $('#sc').innerHTML=`<div id="vw-tamu"><button class="big" onclick="tamuForm()">➕ CATAT TAMU BARU</button>${qbar()}<p style="font-size:12px;color:var(--g);margin:2px 0">🪪 Kartu TAMU terpakai: ${dl.filter(t=>t.kartu).length}/${kartuAll().length}</p>${c?`<p style="font-size:12px">${c}</p>`:''}<div class="card"><b>🟢 Tamu di dalam (${dl.length})</b>${dl.map(card).join('')||'<small>Tidak ada tamu di dalam</small>'}</div><div class="card"><b>Riwayat terakhir</b>${hr.slice(0,30).map(card).join('')||'<small>Belum ada</small>'}</div></div>`}
 function tamuDetail(uid){const t=TM.find(x=>x.uid===uid);if(!t)return;const fl=(l,u)=>/^https?:\/\//.test(u||'')?`<a href="${esc(u)}" target=_blank rel="noopener noreferrer">${l}</a> `:'';
  $('#sc').innerHTML=`<div class="card"><b>${esc(t.nama)}</b> <small>${esc(t.id)}</small><div style="font-size:13px;margin:6px 0;line-height:1.6">Kartu TAMU: <b>${esc(t.kartu)||'-'}</b>${t.status==='Keluar'&&t.kartu&&t.kartu_kembali==='Ya'?' (sudah dikembalikan)':''}<br>Asal: ${esc(t.asal)||'-'}<br>Tujuan: ${esc(t.tujuan)}${t.penghuni?' (a.n. '+esc(t.penghuni)+')':''}<br>Keperluan: ${esc(t.keperluan)}<br>Kendaraan: ${esc(t.plat)||'-'}<br>Identitas: ${esc(t.jenis_id)||'-'} ${esc(t.no_id)}<br>Masuk: ${jm(t.ts)} · Status: <b>${t.status}</b>${t.status==='Keluar'?' ('+(String(t.ts_keluar).includes('menunggu')?'menunggu sinkron':jm(t.ts_keluar))+')':''}<br>Petugas: ${esc(t.petugasNama)||'-'}${t.catatan?'<br>Catatan: '+esc(t.catatan):''}</div>
  <div style="margin:6px 0">${fl('📷 Foto tamu',t.foto_tamu)}${fl('🪪 Foto identitas',t.foto_id)}</div>
  ${t.status==='Di dalam'?`<textarea id="tmc" placeholder="Catatan saat keluar (opsional)"></textarea>${t.kartu?`<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0"><input type="checkbox" id="tmk" style="width:auto;margin:0"> Kartu ${esc(t.kartu)} sudah dikembalikan tamu</label>`:''}<button onclick="tamuKeluarGo(this,'${t.uid}')"><span class="sp"></span>🚪 Tamu Keluar</button>`:''}${B('← Kembali','tamuUI','o')}</div>`}
 async function tamuKeluarGo(b,uid){const t=TM.find(x=>x.uid===uid),c=$('#tmc')?$('#tmc').value.trim():'';if(t&&t.kartu&&!($('#tmk')&&$('#tmk').checked))return toast('⚠ Kartu TAMU wajib dikembalikan dan dicentang');const r=await sendQ('tamuKeluar',{ref:uid,catatan:c,kartuKembali:true});if(r.ok)tamuUI()}
-function kartuSel(){const N=+(cfg.jumlah_kartu_tamu||30),used=new Set(TM.filter(t=>t.status==='Di dalam'&&t.kartu).map(t=>t.kartu)),av=[];for(let i=1;i<=N;i++){const k='TAMU-'+String(i).padStart(2,'0');if(!used.has(k))av.push(k)}
+const kartuList=()=>String(cfg.daftar_kartu_tamu||'').split(/[;,\n]+/).map(x=>x.trim()).filter((x,i,a)=>x&&a.indexOf(x)===i);
+const kartuAll=()=>{const L=kartuList();if(L.length)return L;const N=+(cfg.jumlah_kartu_tamu||30),A=[];for(let i=1;i<=N;i++)A.push('TAMU-'+String(i).padStart(2,'0'));return A};
+function kartuSel(){const all=kartuAll(),N=all.length,used=new Set(TM.filter(t=>t.status==='Di dalam'&&t.kartu).map(t=>t.kartu)),av=all.filter(k=>!used.has(k));
  return `<label style="font-size:12px;color:var(--g)">Kartu TAMU yang diberikan * (tersedia ${av.length}/${N})</label><select id="t0"><option value="">Pilih nomor kartu…</option>${av.map(k=>`<option>${k}</option>`).join('')}</select>`}
 function tamuForm(){tmF={tamu:'',id:''};tmS={tamu:'',id:''};tmG=null;
  $('#sc').innerHTML=`<div class="card"><b>➕ Catat Tamu</b>${kartuSel()}<input id="t1" placeholder="Nama tamu *"><input id="t2" placeholder="Asal / instansi"><input id="t3" placeholder="Tujuan (blok / no. rumah) *"><input id="t4" placeholder="Nama penghuni yang dituju">
