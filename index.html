@@ -222,7 +222,7 @@ function dashHtml(d,u,T){const gb=(t,l)=>`<button onclick="go('${t}')">${l}</but
  if(u.tim==='ipl'){const p=d.ipl||{target:0,pct:0,realisasi:0,lunas:0,rumah:0,kunjungan:0,bulan:''};h+=`<div class="card"><b>💳 Target IPL ${p.bulan}</b>${p.target?`<div style="background:#e8f0ff;border-radius:6px;height:10px;margin:8px 0"><div style="width:${Math.min(100,p.pct)}%;background:${p.pct>=100?'#12805c':'var(--b)'};height:10px;border-radius:6px"></div></div>${stat([['Capaian',p.pct+'%'],['Terkumpul',rp(p.realisasi)],['Rumah lunas',p.lunas+'/'+p.rumah]])}<small>Kunjungan hari ini: ${p.kunjungan}</small>`:'<p style="font-size:13px;color:var(--g)">Belum ada target bulan ini. Hubungi SPV/Admin.</p>'}${gb('kerja','💳 Catat Penagihan')}</div>`}
  if(u.role!=='user'&&d.awas)h+=`<div class="card"><b>📋 Pengawasan</b>${stat([['Hadir (24 jam)',d.awas.hadir+'/'+d.awas.total],['Tiket aktif',d.awas.tiket],['Telat respon',d.awas.telat||0]])}<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="go('lap')">📈 Laporan</button><button class="o" onclick="go('admin')">⚙ Admin</button></div></div>`;
  return h}
-const NEED_VER=3.4; // versi Code.gs minimum yang dibutuhkan aplikasi ini
+const NEED_VER=3.5; // versi Code.gs minimum yang dibutuhkan aplikasi ini
 async function home(){let c=null;try{c=JSON.parse(localStorage.siagaHome||'null')}catch(e){}
  const empty={ok:true,berita:[],summary:{},dash:{},cached:1};
  if(c){c.cached=!navigator.onLine;await homeDraw(c)}else $('#m').innerHTML='<div class="card" id="vw-home">Memuat…</div>';
@@ -266,28 +266,40 @@ const posList=()=>String(cfg.pos_security||POS_DEF).split(';').map(x=>x.trim()).
 const posOpt=sel=>'<option value="">Pilih lokasi bertugas (Pos)…</option>'+posList().map(p=>`<option${p===sel?' selected':''}>${esc(p)}</option>`).join('');
 function absenSec(){$('#m').innerHTML=`<div class="card"><b>📅 Jadwal Saya (14 hari)</b><div id="jd" style="margin-top:6px">Memuat…</div></div>
 <div class="card"><b>📍 Lokasi Bertugas</b><div id="lk" style="font-size:13px;margin:6px 0">Memuat…</div><button class="o" onclick="lokForm()">📍 Update Lokasi &amp; Selfie</button></div>
-<div class="card"><b>🕘 Absensi Security</b><p style="color:var(--g);font-size:13px;margin:4px 0">Absen IN/OUT di radius ${cfg.radius} m dari ${absNama()} dengan selfie dari kamera. Pilih shift sesuai jadwal.</p>
+<div class="card"><b>🕘 Absensi Security</b><div id="abJd" style="font-size:13px;margin:6px 0;padding:8px 10px;border-radius:8px;background:#eef4ff;border-left:4px solid #1558d6">Memuat jadwal regu…</div><p style="color:var(--g);font-size:13px;margin:4px 0">Absen IN/OUT di radius ${cfg.radius} m dari ${absNama()} dengan selfie dari kamera. Absen IN Sesuai Jadwal mengikuti shift regu Anda.</p>
 <label style="font-size:12px;color:var(--g)">Lokasi bertugas (Pos) * (untuk Absen IN)</label>
 <select id="abPos">${posOpt(localStorage.siagaPos||'')}</select>
 <label style="font-size:12px;color:var(--g)">Jenis Absen IN * (geser tombol untuk memilih)</label>
 <div class="sw" id="abSw" role="switch" aria-checked="false" aria-label="Absen IN sesuai jadwal atau backup jaga" tabindex="0"><div class="swk"></div><span class="swl l">📅 IN Sesuai<br>Jadwal</span><span class="swl r">🔁 IN Backup<br>Jaga</span></div>
 <div id="abSwT" style="font-size:12px;color:var(--g);margin:0 0 6px;text-align:center">Absen IN <b>sesuai jadwal</b> saya</div>
 <div id="abBk" style="display:none"><select id="abBu" onchange="abBuCh()"><option value="">Memuat daftar petugas…</option></select><input id="abBm" placeholder="Nama petugas yang digantikan" style="display:none"><small style="color:var(--g)">Bertugas sebagai backup tim yang berhalangan hadir.</small></div>
-<div class="row" style="grid-template-columns:1fr 1fr"><button onclick="ab(this,'IN','Pagi')"><span class="sp"></span>☀ IN Shift Pagi</button><button onclick="ab(this,'IN','Malam')"><span class="sp"></span>🌙 IN Shift Malam</button></div>
+<div class="row" style="grid-template-columns:1fr 1fr"><button id="abInPagi" onclick="ab(this,'IN','Pagi')"><span class="sp"></span>☀ IN Shift Pagi</button><button id="abInMalam" onclick="ab(this,'IN','Malam')"><span class="sp"></span>🌙 IN Shift Malam</button></div>
 <button class="o" onclick="ab(this,'OUT')"><span class="sp"></span>🏁 Absen OUT</button><hr><input id="ket" placeholder="Keterangan (untuk OFF atau permit)">
-<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Foto</button></div></div>`;abJT='jadwal';abSwInit();rekanLoad();jadwalLoad()}
+<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Foto</button></div></div>`;abJT='jadwal';abSwInit();rekanLoad();jadwalLoad();abJadwalHari()}
 async function jadwalLoad(){const r=await api('jadwalSaya',{},null,1);const L=r.ok?r.data:JSON.parse(localStorage.siagaJadwal||'[]');if(r.ok)localStorage.siagaJadwal=JSON.stringify(L);
  const IC={Pagi:'☀',Malam:'🌙',OFF:'🛌'},CL={Pagi:'#f59e0b',Malam:'#1558d6',OFF:'#6b7a90'},e=$('#jd');if(!e)return;
  e.innerHTML=L.length?L.map(x=>`<div class="news" style="border-color:${CL[x.shift]||'#1558d6'};font-size:13px"><b>${x.tanggal}</b>${x.tanggal===tdy()?' <span style="color:#d92d20">(hari ini)</span>':''} · ${IC[x.shift]||''} <b>${esc(x.shift)}</b> · ${x.peran}</div>`).join(''):'<small>Belum ada jadwal. Hubungi SPV (Admin, Piket).</small>';
  const k=await api('lokasiList',{},null,1),K=k.ok?k.data:JSON.parse(localStorage.siagaLok||'null');if(k.ok)localStorage.siagaLok=JSON.stringify(K);const l0=K&&K.riwayat&&K.riwayat[0],e2=$('#lk');
  const ps=$('#abPos');if(ps&&!ps.value&&l0&&posList().includes(l0.lokasi))ps.value=l0.lokasi;
  if(e2)e2.innerHTML=l0?`<b>${esc(l0.lokasi)}</b><br><small style="color:var(--g)">Diperbarui ${fmt(l0.ts)}</small>`:'Belum ada lokasi bertugas. Ketuk Update Lokasi.'}
-let abJT='jadwal';
+let abJT='jadwal',abJH=null;
+// Jadwal shift regu untuk Absen IN saat ini (dari server; disimpan di HP untuk mode offline)
+async function abJadwalHari(){const r=await api('jadwalHariIni',{},null,1);let d=null;
+ if(r.ok){d=r.data;try{localStorage.siagaJadwalHari=JSON.stringify({u:S.user.username,t:tdy(),d})}catch(e){}}
+ else try{const c=JSON.parse(localStorage.siagaJadwalHari||'null');if(c&&c.u===S.user.username&&c.t===tdy())d=c.d}catch(e){}
+ abJH=d;abJhUI()}
+function abIzin(sh){const j=abJH&&abJH[sh.toLowerCase()];return !j||!j.jadwal||j.jadwal===sh} // true = Absen IN shift ini sesuai jadwal (atau tidak ada jadwal)
+function abJhUI(){const e=$('#abJd');if(!e)return;const d=abJH,IC={Pagi:'☀',Malam:'🌙',OFF:'🛌'};
+ if(!d){e.innerHTML='Jadwal regu tidak tersedia (offline atau belum diatur). Pilih shift sesuai jadwal Anda.'}
+ else{const p=d.pagi||{},m=d.malam||{},tj=p.jadwal||'',hr=tj||m.jadwal||'';
+  e.innerHTML=!d.regu&&!tj&&!m.jadwal?'Anda belum terhubung ke jadwal regu. Hubungi Admin (Users › Regu Security). Absen IN tidak dibatasi jadwal.':
+   `${d.regu?`👥 <b>${esc(d.regu)}</b> · `:''}Jadwal ${tdy()}: <b>${IC[tj]||''} ${esc(tj||'-')}</b>${m.jadwal&&m.tgl!==p.tgl?` · Malam ${esc(m.tgl.slice(5))}: <b>${IC[m.jadwal]||''} ${esc(m.jadwal)}</b>`:''}${tj==='OFF'?'<br><small style="color:#6b7a90">Hari ini OFF. Absen IN hanya lewat <b>IN Backup Jaga</b> bila menggantikan petugas lain.</small>':''}`}
+ const bk=abJT==='backup';[['Pagi','abInPagi'],['Malam','abInMalam']].forEach(([sh,id])=>{const b=$('#'+id);if(!b)return;const ok=bk||abIzin(sh);b.style.opacity=ok?'':'.45';b.title=ok?'':'Tidak sesuai jadwal regu';if(!ok)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled')})}
 function abTitik(){const o=[[cfg.lokasi_nama||'Balai Warga',cfg.lokasi_lat,cfg.lokasi_lng],[cfg.lokasi2_nama||'Titik 2',cfg.lokasi2_lat,cfg.lokasi2_lng]].filter(x=>String(x[1]??'').trim()!==''&&String(x[2]??'').trim()!==''&&isFinite(+x[1])&&isFinite(+x[2]));return o.map(x=>({nama:String(x[0]),lat:+x[1],lng:+x[2]}))}
 const absNama=()=>abTitik().map(t=>esc(t.nama)).join(' atau ')||'titik absen';
 function absNear(g){let b=null;abTitik().forEach(t=>{const d=hav(g.lat,g.lng,t.lat,t.lng);if(!b||d<b.d)b={d,nama:t.nama}});return b}
 function abJt(v){abJT=v;const e=$('#abSw');if(e){e.classList.toggle('bk',v==='backup');e.setAttribute('aria-checked',v==='backup')}
- $('#abBk').style.display=v==='backup'?'block':'none';$('#abSwT').innerHTML=v==='backup'?'Absen IN sebagai <b>backup jaga</b> (menggantikan petugas yang berhalangan)':'Absen IN <b>sesuai jadwal</b> saya'}
+ $('#abBk').style.display=v==='backup'?'block':'none';abJhUI();$('#abSwT').innerHTML=v==='backup'?'Absen IN sebagai <b>backup jaga</b> (menggantikan petugas yang berhalangan)':'Absen IN <b>sesuai jadwal</b> saya'}
 function abSwInit(){const e=$('#abSw');if(!e)return;const k=e.querySelector('.swk');let x0=null,w=0,mv=false;
  const base=()=>abJT==='backup'?w-3:0;
  e.onpointerdown=ev=>{x0=ev.clientX;w=e.getBoundingClientRect().width/2;mv=false;try{e.setPointerCapture(ev.pointerId)}catch(_){}};
@@ -309,7 +321,8 @@ async function lkSnap(b,src){const p=await getFoto(src,'user');if(p){lkFoto=p.f;
 async function lokSubmit(b){const l=$('#lk1').value.trim();if(l.length<2)return toast('⚠ Pilih lokasi bertugas (Pos)');if(!lkFoto)return toast('⚠ Selfie wajib (kamera atau galeri)');
  const r=await send('lokasiSet',{lokasi:l,ket:$('#lk2').value,foto:lkFoto,sumber:lkSrc},b);if(r.ok)absen()}
 async function ab(b,tipe,shift){b.classList.add('busy');try{let jt='',bu='',pos='';
- if(S.user.tim==='security'&&tipe==='IN'){pos=$('#abPos')?$('#abPos').value:'';if(!pos)return toast('⚠ Pilih lokasi bertugas (Pos)');if(abJT==='backup'){bu=$('#abBu')?$('#abBu').value:'';if(bu==='__lain')bu=($('#abBm')?$('#abBm').value:'').trim();if(!bu)return toast('⚠ Pilih / isi petugas yang digantikan (backup)');jt='Backup'}else jt='Sesuai Jadwal'}
+ if(S.user.tim==='security'&&tipe==='IN'){pos=$('#abPos')?$('#abPos').value:'';if(!pos)return toast('⚠ Pilih lokasi bertugas (Pos)');if(abJT!=='backup'&&shift&&!abIzin(shift)){const j=abJH[shift.toLowerCase()];return toast('⚠ Jadwal '+(abJH.regu||'regu')+' '+j.tgl+': '+j.jadwal+(j.jadwal==='OFF'?' (OFF)':'. Bukan Shift '+shift)+'. Gunakan IN Backup bila menggantikan petugas lain')}
+ if(abJT==='backup'){bu=$('#abBu')?$('#abBu').value:'';if(bu==='__lain')bu=($('#abBm')?$('#abBm').value:'').trim();if(!bu)return toast('⚠ Pilih / isi petugas yang digantikan (backup)');jt='Backup'}else jt='Sesuai Jadwal'}
  const g=await gps();if(g.fake)return toast('⚠ Fake GPS terdeteksi');
  const nr=absNear(g);if(!nr)return toast('⚠ Titik lokasi absen belum diatur. Hubungi Admin');const d=nr.d;if(tipe!=='PERMIT'&&d>cfg.radius)return toast('⚠ Di luar radius '+cfg.radius+' m dari titik absen (terdekat: '+nr.nama+', '+Math.round(d)+' m)');
  const dq=(await myQ()).find(x=>x.a==='absen'&&x.d.tipe===tipe&&x.st!=='rej'&&Date.now()-new Date(x.d.ts)<120000);if(dq)return toast('⚠ Absen '+tipe+' baru saja tersimpan di antrean. Tekan ⟳ Sinkronkan.');
@@ -584,8 +597,9 @@ async function remind(){const d=(await patStat()).filter(x=>x.telat);if(!d.lengt
 function remindOn(){clearInterval(window.ri);if(S.user.tim!=='security')return;if('Notification'in window&&Notification.permission==='default')Notification.requestPermission();window.ri=setInterval(remind,300000);setTimeout(remind,4000)}
 // ===== Form admin =====
 const IPLS=[]; // harus dibuat sebelum FORM
+const REGUS=['']; // daftar nama regu (dari Setting › Jadwal Regu), dipakai form Users
 const FORM={
- Users:[['username','Username'],['pass','Password (kosongkan = tidak diubah)','password'],['nama','Nama lengkap'],['role','Role','select',['user','spv','admin']],['grup','Grup'],['tim','Tim','select',['kebersihan','security','maintenance','unitusaha','admin','ipl']],['patroli','Petugas patroli (khusus security)','select',['ya','tidak']]],
+ Users:[['username','Username'],['pass','Password (kosongkan = tidak diubah)','password'],['nama','Nama lengkap'],['role','Role','select',['user','spv','admin']],['grup','Grup'],['tim','Tim','select',['kebersihan','security','maintenance','unitusaha','admin','ipl']],['patroli','Petugas patroli (khusus security)','select',['ya','tidak']],['regu','Regu Security (nama regu pada Setting › Jadwal Regu; kosongkan bila bukan security)','select',REGUS]],
  Setting:[['key','Pengaturan','select',['pos_security','lokasi_nama','lokasi_lat','lokasi_lng','lokasi2_nama','lokasi2_lat','lokasi2_lng','radius','jam_masuk','jam_pulang','shift_security','total_titik','interval_patroli_jam','shift_pagi','shift_malam','jumlah_kartu_tamu','daftar_kartu_tamu','backup_simpan','sla_darurat','sla_tinggi','sla_sedang','sla_rendah','retensi_foto_id_hari','kb_mulai']],['value','Nilai (jam format 07:00; kb_mulai = tanggal H1 format 2026-11-02; lokasi2_* = titik absen kedua, kosongkan bila tidak dipakai; pos_security = daftar pos dipisah titik koma; daftar_kartu_tamu = nomor kartu tamu dipisah titik koma, contoh A01;A02;A03, kosongkan = otomatis TAMU-01 sampai jumlah_kartu_tamu)']],
  Titik:[['kode','Kode barcode'],['nama','Nama titik'],['blok','Blok'],['lat','Latitude'],['lng','Longitude']],
  Grup:[['grup','Nama grup'],['member','Anggota (username, pisah koma)']],
@@ -599,8 +613,8 @@ function editForm(row){ed=row;$('#af').innerHTML=`<b>${row?'✏ Edit data':'➕ 
 function cancelF(){editForm(null)}
 async function myLoc(){const g=await gps();$('#f_lat').value=g.lat.toFixed(6);$('#f_lng').value=g.lng.toFixed(6);toast('✔ Lokasi terisi')}
 async function admin(){const T=S.user.role==='admin'?['Users','Setting','Titik','Grup','Piket','Berita','Katalog','TargetIPL','JadwalKebersihan','Log','Backup']:['Grup','Piket','Berita','TargetIPL'];if(!T.includes(at))at=T[0];
- $('#m').innerHTML=`<div class="card"><b>Menu Admin</b><select onchange="at=this.value;admin()">${T.map(x=>`<option ${x==at?'selected':''}>${x}</option>`).join('')}</select>${at==='Users'?B('🔒 Wajibkan Semua User Ganti Password','wjb','o'):''}</div>${at==='Log'||at==='Backup'?'':'<div class="card" id="af"></div>'}<div class="card" id="al">Memuat…</div>`;
- if(at==='TargetIPL')await loadIpls();if(at==='Backup')return backupUI();if(at!=='Log')editForm(null);const r=await api('adminList',{tabel:at});if(!r.ok)return;rd=r.data;
+ $('#m').innerHTML=`<div class="card"><b>Menu Admin</b><select onchange="at=this.value;admin()">${T.map(x=>`<option ${x==at?'selected':''}>${x}</option>`).join('')}</select>${at==='Users'?B('🔒 Wajibkan Semua User Ganti Password','wjb','o'):''}</div>${at==='Log'||at==='Backup'?'':'<div class="card" id="af"></div>'}<div class="card" id="al">Memuat…</div>${at==='Setting'?'<div class="card" id="rg">Memuat…</div>':''}`;
+ if(at==='TargetIPL')await loadIpls();if(at==='Users')await loadRegu();if(at==='Backup')return backupUI();if(at!=='Log')editForm(null);const r=await api('adminList',{tabel:at});if(!r.ok)return;rd=r.data;if(at==='Setting')rgLoad();
  $('#al').innerHTML=at==='Log'?`<div class="tw">${tbl(rd.slice(-100).reverse())}</div>`:(rd.map((x,i)=>{const k=Object.keys(x).filter(c=>c!=='_r');return `<div class="news" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0;font-size:13px"><b>${esc(fmt(x[k[0]]))}</b><br><small style="color:var(--g)">${esc(k.slice(1).map(c=>fmt(x[c])).filter(v=>v!=='').join(' · '))}</small></div><div style="display:flex;gap:6px;flex-shrink:0">${at==='Users'?`<button class="o" style="width:auto;padding:6px 10px" onclick="resetPw(${i})">🔑</button>`:''}<button class="o" style="width:auto;padding:6px 10px" onclick="editForm(rd[${i}]);scrollTo(0,0)">Edit</button><button class="r" style="width:auto;padding:6px 10px" onclick="del_(this,${x._r})"><span class="sp"></span>Hapus</button></div></div>`}).join('')||'Belum ada data')}
 async function adm(b){const row={};for(const f of FORM[at])row[f[0]]=$('#f_'+f[0]).value.trim();if(ed)row._r=ed._r;
  const k0=FORM[at][0][0];if(!row[k0])return toast('⚠ Kolom "'+FORM[at][0][1]+'" wajib diisi');
@@ -609,6 +623,28 @@ async function adm(b){const row={};for(const f of FORM[at])row[f[0]]=$('#f_'+f[0
  for(const k of['lat','lng']){if(row[k]!==undefined){row[k]=parseFloat(row[k].replace(',','.'));if(isNaN(row[k]))return toast('⚠ Koordinat tidak valid')}}
  if(at==='TargetIPL'){row.rumah=parseInt(row.rumah);row.tarif=Number(row.tarif);if(!(row.rumah>0)||!(row.tarif>0))return toast('⚠ Jumlah rumah dan besar IPL harus lebih dari 0');if(!row.bulan)return toast('⚠ Pilih bulan IPL')}
  const r=await api('adminSave',{tabel:at,row},b);if(r.ok)admin()}
+// ===== Jadwal Regu Security (Setting): Shift Pagi / Malam / OFF =====
+let RG=[],rgEd=null;
+const rgAdd=(ds,n)=>new Date(Date.parse(ds+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const rgPola=x=>String(x.pola||'').split(',').map(v=>v.trim()).filter(Boolean);
+function rgShift(x,ds){const p=rgPola(x),m=String(x.mulai||'').slice(0,10);if(!p.length||!/^\d{4}-\d\d-\d\d$/.test(m))return'';const k=Math.round((Date.parse(ds+'T00:00:00Z')-Date.parse(m+'T00:00:00Z'))/864e5);return p[((k%p.length)+p.length)%p.length]}
+async function loadRegu(){const r=await api('adminList',{tabel:'JadwalRegu'},null,1);if(r.ok){RG=r.data;REGUS.length=0;REGUS.push('');r.data.forEach(x=>REGUS.push(x.regu))}return r}
+async function rgLoad(){const r=await loadRegu(),e=$('#rg');if(!e)return;if(!r.ok){e.innerHTML='⚠ Gagal memuat jadwal regu';return}
+ const IC={Pagi:'☀',Malam:'🌙',OFF:'🛌'},CL={Pagi:'#fff4d6',Malam:'#dce8ff',OFF:'#eceff3'},t0=tdy(),days=[...Array(14)].map((_,i)=>rgAdd(t0,i)),HR=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+ e.innerHTML=`<b>📅 Jadwal Regu Security (Shift Pagi · Malam · OFF)</b>
+<p style="font-size:12px;color:var(--g);margin:4px 0">Pola shift diulang setiap hari mulai dari tanggal mulai (contoh 6 hari: <b>Pagi,Pagi,Malam,Malam,OFF,OFF</b>). Isi regu tiap petugas di menu <b>Users › Regu Security</b>. Absen IN Shift Pagi/Malam petugas otomatis mengikuti jadwal regunya; entri <b>Piket</b> atas nama petugas tetap diutamakan; <b>IN Backup</b> tidak dibatasi.</p>
+<div id="rgf"></div>
+${RG.length?`<div class="tw" style="margin:8px 0"><table><tr><th style="text-align:left;position:sticky;left:0;background:#dde6f5">Regu</th>${days.map(d=>`<th style="${d===t0?'background:#ffe3a3':''}">${d.slice(8)}<br><small>${HR[new Date(d+'T00:00:00Z').getUTCDay()]}</small></th>`).join('')}</tr>${RG.map(x=>`<tr><td style="position:sticky;left:0;background:#f5f8fd"><b>${esc(x.regu)}</b></td>${days.map(d=>{const v=rgShift(x,d);return `<td style="text-align:center;background:${CL[v]||'#fff'}" title="${esc(v)}">${IC[v]||'-'}</td>`}).join('')}</tr>`).join('')}</table></div><small style="color:var(--g)">☀ Pagi · 🌙 Malam · 🛌 OFF (14 hari ke depan)</small>`:'<p style="font-size:13px">Belum ada regu. Tambahkan di bawah.</p>'}
+${RG.map((x,i)=>`<div class="news" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0;font-size:13px"><b>${esc(x.regu)}</b><br><small style="color:var(--g)">${esc(x.pola)} · mulai ${esc(String(x.mulai).slice(0,10))}</small></div><div style="display:flex;gap:6px;flex-shrink:0"><button class="o" style="width:auto;padding:6px 10px" onclick="rgForm(${i})">Edit</button><button class="r" style="width:auto;padding:6px 10px" onclick="rgDel(this,${i})"><span class="sp"></span>Hapus</button></div></div>`).join('')}`;rgForm(-1)}
+function rgForm(i){rgEd=i>=0?RG[i]:null;const x=rgEd,e=$('#rgf');if(!e)return;
+ e.innerHTML=`<hr><b>${x?'✏ Edit regu':'➕ Tambah regu'}</b>`+fld(['regu','Nama regu (contoh: Regu A)'],x?x.regu:'')+`<label style="font-size:12px;color:var(--g)">Pilih pola cepat (opsional)</label><select onchange="if(this.value)$('#f_pola').value=this.value"><option value="">— pilih pola —</option><option value="Pagi,Pagi,Malam,Malam,OFF,OFF">2 Pagi · 2 Malam · 2 OFF</option><option value="Pagi,Pagi,Pagi,Malam,Malam,Malam,OFF,OFF,OFF">3 Pagi · 3 Malam · 3 OFF</option><option value="Pagi,Malam,OFF">1 Pagi · 1 Malam · 1 OFF</option></select>`+fld(['pola','Pola shift per hari (Pagi, Malam, OFF — pisah koma)'],x?x.pola:'Pagi,Pagi,Malam,Malam,OFF,OFF')+fld(['mulai','Tanggal mulai pola (hari pertama pola)','date'],x?String(x.mulai).slice(0,10):tdy())+B('💾 Simpan Regu','rgSave')+(x?B('Batal','rgCancel','o'):'')}
+function rgCancel(){rgForm(-1)}
+async function rgSave(b){const row={regu:$('#f_regu').value.trim(),pola:$('#f_pola').value.trim(),mulai:$('#f_mulai').value};
+ if(!row.regu)return toast('⚠ Nama regu wajib diisi');
+ const pl=row.pola.split(/[,;\s]+/).filter(Boolean);if(!pl.length||pl.some(v=>!/^(pagi|malam|off|libur)$/i.test(v)))return toast('⚠ Pola hanya boleh berisi Pagi, Malam, OFF (pisah koma)');
+ if(!row.mulai)return toast('⚠ Tanggal mulai wajib diisi');
+ if(rgEd)row._r=rgEd._r;const r=await api('adminSave',{tabel:'JadwalRegu',row},b);if(r.ok)rgLoad()}
+async function rgDel(b,i){if(!confirm('Hapus regu "'+RG[i].regu+'"? Petugas dengan regu ini tidak lagi dibatasi jadwal.'))return;const r=await api('adminDel',{tabel:'JadwalRegu',rn:RG[i]._r},b);if(r.ok)rgLoad()}
 async function wjb(b){if(!confirm('Semua user (kecuali Anda) akan diminta mengganti password saat login berikutnya. Lanjutkan?'))return;await api('wajibSemua',{},b)}
 async function resetPw(i){const x=rd[i],p=prompt('Password sementara untuk '+x.username+' (min. 6 karakter). User wajib menggantinya saat login:');if(!p)return;if(p.length<6)return toast('⚠ Minimal 6 karakter');const r=await api('adminSave',{tabel:'Users',row:{_r:x._r,username:x.username,pass:p}});if(r.ok)admin()}
 async function del_(b,rn){if(!confirm('Hapus data ini?'))return;const r=await api('adminDel',{tabel:at,rn},b);if(r.ok)admin()}
