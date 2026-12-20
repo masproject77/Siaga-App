@@ -335,10 +335,11 @@ async function ab(b,tipe,shift,src){b.classList.add('busy');try{let jt='',bu='',
  if(tipe==='PERMIT'&&S.user.tim==='security'){const k=($('#ket')?$('#ket').value:'').trim();if(k.length<20)return toast('⚠ Alasan Permit minimal 20 karakter ('+k.length+'/20)')}
  if(S.user.tim==='security'&&tipe==='IN'){pos=$('#abPos')?$('#abPos').value:'';if(!pos)return toast('⚠ Pilih lokasi bertugas (Pos)');if(abJT!=='backup'&&shift&&!abIzin(shift)){const j=abJH[shift.toLowerCase()];return toast('⚠ Jadwal '+(abJH.regu||'regu')+' '+j.tgl+': '+j.jadwal+(j.jadwal==='OFF'?' (OFF)':'. Bukan Shift '+shift)+'. Gunakan IN Backup bila menggantikan petugas lain')}
  if(abJT==='backup'){bu=$('#abBu')?$('#abBu').value:'';if(bu==='__lain')bu=($('#abBm')?$('#abBm').value:'').trim();if(!bu)return toast('⚠ Pilih / isi petugas yang digantikan (backup)');jt='Backup'}else jt='Sesuai Jadwal'}
- const g=await gps();if(g.fake)return toast('⚠ Fake GPS terdeteksi');
- const nr=absNear(g);if(!nr)return toast('⚠ Titik lokasi absen belum diatur. Hubungi Admin');const d=nr.d;if(tipe!=='PERMIT'&&d>cfg.radius)return toast('⚠ Di luar radius '+cfg.radius+' m dari titik absen (terdekat: '+nr.nama+', '+Math.round(d)+' m)');
+ const pm=tipe==='PERMIT',g=pm?null:await gps(); // Permit tidak memerlukan GPS (lebih cepat)
+ if(g){if(g.fake)return toast('⚠ Fake GPS terdeteksi');
+ const nr=absNear(g);if(!nr)return toast('⚠ Titik lokasi absen belum diatur. Hubungi Admin');const d=nr.d;if(d>cfg.radius)return toast('⚠ Di luar radius '+cfg.radius+' m dari titik absen (terdekat: '+nr.nama+', '+Math.round(d)+' m)')}
  const dq=(await myQ()).find(x=>x.a==='absen'&&x.d.tipe===tipe&&x.st!=='rej'&&Date.now()-new Date(x.d.ts)<120000);if(dq)return toast('⚠ Absen '+tipe+' baru saja tersimpan di antrean. Tekan ⟳ Sinkronkan.');
- const gal=tipe==='PERMIT'&&src==='galeri',f=gal?((await getFoto('galeri','user'))||{}).f:await shot(g,'user');if(!f)return;await sendQ('absen',{tipe,shift:shift||'',lat:g.lat,lng:g.lng,fake:g.fake,foto:f,ket:(($('#ket')?.value||'')+(gal?' [Foto dari galeri]':'')).trim(),jenis_tugas:jt,backup_untuk:bu,pos},b);if(pos)try{localStorage.siagaPos=pos}catch(e){}}finally{b.classList.remove('busy')}}
+ const gal=pm&&src==='galeri',f=gal?((await getFoto('galeri','user'))||{}).f:await shot(g,'user');if(!f)return;await sendQ('absen',{tipe,shift:shift||'',lat:g?g.lat:'',lng:g?g.lng:'',fake:g?g.fake:false,foto:f,ket:(($('#ket')?.value||'')+(gal?' [Foto dari galeri]':'')).trim(),jenis_tugas:jt,backup_untuk:bu,pos},b);if(pos)try{localStorage.siagaPos=pos}catch(e){}}finally{b.classList.remove('busy')}}
 function hav(a,b,c,d){const t=x=>x*Math.PI/180,q=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 12742000*Math.asin(Math.sqrt(q))}
 function kerja(){if(S.user.tim==='security')return secUI();
  if(S.user.tim==='unitusaha')return usahaUI();
