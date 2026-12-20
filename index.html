@@ -260,7 +260,7 @@ async function lKer(){const r=await api('sumKerja',{tanggal:ltg,bulan:lbln},null
 async function darurat(b){const p=prompt('Jelaskan kondisi darurat:');if(!p)return;const g=await gps();await send('darurat',{pesan:p,lat:g.lat,lng:g.lng},b)}
 function absen(){if(S.user.tim==='security')return absenSec();$('#m').innerHTML=`<div class="card"><b>Absensi</b><p style="color:var(--g);font-size:13px">Absen IN/OUT hanya di radius ${cfg.radius} m dari ${absNama()}. Foto selfie wajib dari kamera.</p>
 <button onclick="ab(this,'IN')"><span class="sp"></span>✅ Absen IN</button><button class="o" onclick="ab(this,'OUT')"><span class="sp"></span>🏁 Absen OUT</button>
-<hr><input id="ket" placeholder="Keterangan permit (sakit/izin)"><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Ajukan PERMIT + Foto Dokumen</button></div>`}
+<hr><input id="ket" placeholder="Keterangan permit (sakit/izin)"><div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Kamera</button><button class="o" onclick="ab(this,'PERMIT','','galeri')"><span class="sp"></span>🖼 Permit dari Galeri</button></div></div>`}
 const POS_DEF='POS 1;POS 2 - E ATAS;POS 3 - E BAWAH;POS 4 - PINACLE;POS 5 - S;POS 6 - YZ;POS 7 - DCR2;POS 8 - DCR2 C;POS 9 - KIRENA';
 const posList=()=>String(cfg.pos_security||POS_DEF).split(';').map(x=>x.trim()).filter(Boolean);
 const posOpt=sel=>'<option value="">Pilih lokasi bertugas (Pos)…</option>'+posList().map(p=>`<option${p===sel?' selected':''}>${esc(p)}</option>`).join('');
@@ -275,7 +275,8 @@ function absenSec(){$('#m').innerHTML=`<div class="card"><b>📅 Jadwal Saya (14
 <div id="abBk" style="display:none"><select id="abBu" onchange="abBuCh()"><option value="">Memuat daftar petugas…</option></select><input id="abBm" placeholder="Nama petugas yang digantikan" style="display:none"><small style="color:var(--g)">Bertugas sebagai backup tim yang berhalangan hadir.</small></div>
 <div class="row" style="grid-template-columns:1fr 1fr"><button id="abInPagi" onclick="ab(this,'IN','Pagi')"><span class="sp"></span>☀ IN Shift Pagi</button><button id="abInMalam" onclick="ab(this,'IN','Malam')"><span class="sp"></span>🌙 IN Shift Malam</button></div>
 <button class="o" onclick="ab(this,'OUT')"><span class="sp"></span>🏁 Absen OUT</button><hr><input id="ket" placeholder="Keterangan (untuk OFF atau permit)">
-<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Foto</button></div></div>`;abJT='jadwal';abSwInit();rekanLoad();jadwalLoad();abJadwalHari()}
+<button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button>
+<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Kamera</button><button class="o" onclick="ab(this,'PERMIT','','galeri')"><span class="sp"></span>🖼 Permit dari Galeri</button></div></div>`;abJT='jadwal';abSwInit();rekanLoad();jadwalLoad();abJadwalHari()}
 async function jadwalLoad(){const r=await api('jadwalSaya',{},null,1);const L=r.ok?r.data:JSON.parse(localStorage.siagaJadwal||'[]');if(r.ok)localStorage.siagaJadwal=JSON.stringify(L);
  const IC={Pagi:'☀',Malam:'🌙',OFF:'🛌'},CL={Pagi:'#f59e0b',Malam:'#1558d6',OFF:'#6b7a90'},e=$('#jd');if(!e)return;
  e.innerHTML=L.length?L.map(x=>`<div class="news" style="border-color:${CL[x.shift]||'#1558d6'};font-size:13px"><b>${x.tanggal}</b>${x.tanggal===tdy()?' <span style="color:#d92d20">(hari ini)</span>':''} · ${IC[x.shift]||''} <b>${esc(x.shift)}</b> · ${x.peran}</div>`).join(''):'<small>Belum ada jadwal. Hubungi SPV (Admin, Piket).</small>';
@@ -320,13 +321,13 @@ function lokForm(){lkFoto='';lkSrc='';lkG=null;const nm=[...new Set(JSON.parse(l
 async function lkSnap(b,src){const p=await getFoto(src,'user');if(p){lkFoto=p.f;lkG=p.g;lkSrc=src;$('#lkfs').textContent='✔ Selfie terlampir ('+src+')'}}
 async function lokSubmit(b){const l=$('#lk1').value.trim();if(l.length<2)return toast('⚠ Pilih lokasi bertugas (Pos)');if(!lkFoto)return toast('⚠ Selfie wajib (kamera atau galeri)');
  const r=await send('lokasiSet',{lokasi:l,ket:$('#lk2').value,foto:lkFoto,sumber:lkSrc},b);if(r.ok)absen()}
-async function ab(b,tipe,shift){b.classList.add('busy');try{let jt='',bu='',pos='';
+async function ab(b,tipe,shift,src){b.classList.add('busy');try{let jt='',bu='',pos='';
  if(S.user.tim==='security'&&tipe==='IN'){pos=$('#abPos')?$('#abPos').value:'';if(!pos)return toast('⚠ Pilih lokasi bertugas (Pos)');if(abJT!=='backup'&&shift&&!abIzin(shift)){const j=abJH[shift.toLowerCase()];return toast('⚠ Jadwal '+(abJH.regu||'regu')+' '+j.tgl+': '+j.jadwal+(j.jadwal==='OFF'?' (OFF)':'. Bukan Shift '+shift)+'. Gunakan IN Backup bila menggantikan petugas lain')}
  if(abJT==='backup'){bu=$('#abBu')?$('#abBu').value:'';if(bu==='__lain')bu=($('#abBm')?$('#abBm').value:'').trim();if(!bu)return toast('⚠ Pilih / isi petugas yang digantikan (backup)');jt='Backup'}else jt='Sesuai Jadwal'}
  const g=await gps();if(g.fake)return toast('⚠ Fake GPS terdeteksi');
  const nr=absNear(g);if(!nr)return toast('⚠ Titik lokasi absen belum diatur. Hubungi Admin');const d=nr.d;if(tipe!=='PERMIT'&&d>cfg.radius)return toast('⚠ Di luar radius '+cfg.radius+' m dari titik absen (terdekat: '+nr.nama+', '+Math.round(d)+' m)');
  const dq=(await myQ()).find(x=>x.a==='absen'&&x.d.tipe===tipe&&x.st!=='rej'&&Date.now()-new Date(x.d.ts)<120000);if(dq)return toast('⚠ Absen '+tipe+' baru saja tersimpan di antrean. Tekan ⟳ Sinkronkan.');
- const f=await shot(g,'user');if(!f)return;await sendQ('absen',{tipe,shift:shift||'',lat:g.lat,lng:g.lng,fake:g.fake,foto:f,ket:$('#ket')?.value||'',jenis_tugas:jt,backup_untuk:bu,pos},b);if(pos)try{localStorage.siagaPos=pos}catch(e){}}finally{b.classList.remove('busy')}}
+ const gal=tipe==='PERMIT'&&src==='galeri',f=gal?((await getFoto('galeri','user'))||{}).f:await shot(g,'user');if(!f)return;await sendQ('absen',{tipe,shift:shift||'',lat:g.lat,lng:g.lng,fake:g.fake,foto:f,ket:(($('#ket')?.value||'')+(gal?' [Foto dari galeri]':'')).trim(),jenis_tugas:jt,backup_untuk:bu,pos},b);if(pos)try{localStorage.siagaPos=pos}catch(e){}}finally{b.classList.remove('busy')}}
 function hav(a,b,c,d){const t=x=>x*Math.PI/180,q=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 12742000*Math.asin(Math.sqrt(q))}
 function kerja(){if(S.user.tim==='security')return secUI();
  if(S.user.tim==='unitusaha')return usahaUI();
