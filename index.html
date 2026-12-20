@@ -51,6 +51,11 @@ table.rp-t tbody tr:nth-child(even) td{background:#f5f8fd}table.rp-t tr.rp-foot 
 #lb .stat{text-align:left;background:#eef4ff;border:1px solid #d2e0f8;border-left:4px solid #1558d6;border-radius:8px}
 
 .seg{display:grid;grid-template-columns:1fr 1fr;background:#e8f0ff;border-radius:12px;padding:3px;gap:3px;margin:8px 0 10px}
+.sw{position:relative;display:grid;grid-template-columns:1fr 1fr;height:50px;background:#e8f0ff;border-radius:26px;margin:8px 0 4px;user-select:none;-webkit-user-select:none;touch-action:pan-y;cursor:pointer;overflow:hidden;outline-offset:2px}
+.swk{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);background:#1558d6;border-radius:23px;box-shadow:0 2px 8px rgba(21,88,214,.45);transition:transform .25s cubic-bezier(.4,0,.2,1),background .25s}
+.sw.bk .swk{transform:translateX(100%);background:#d97706;box-shadow:0 2px 8px rgba(217,119,6,.45)}
+.swl{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:13px;line-height:1.15;color:#1558d6;transition:color .25s;pointer-events:none}
+.sw:not(.bk) .swl.l,.sw.bk .swl.r{color:#fff}
 .seg button{background:transparent;color:#1558d6;border:0;border-radius:10px;padding:10px 6px;font-weight:700;margin:0;box-shadow:none}
 .seg button.on{background:#1558d6;color:#fff;box-shadow:0 2px 8px #1558d655}
 .qv{position:relative;width:100%;aspect-ratio:1/1;max-height:62vh;background:#0b1220;border-radius:16px;overflow:hidden;margin:4px 0 10px}
@@ -210,12 +215,13 @@ function absen(){if(S.user.tim==='security')return absenSec();$('#m').innerHTML=
 function absenSec(){$('#m').innerHTML=`<div class="card"><b>📅 Jadwal Saya (14 hari)</b><div id="jd" style="margin-top:6px">Memuat…</div></div>
 <div class="card"><b>📍 Lokasi Bertugas</b><div id="lk" style="font-size:13px;margin:6px 0">Memuat…</div><button class="o" onclick="lokForm()">📍 Update Lokasi &amp; Selfie</button></div>
 <div class="card"><b>🕘 Absensi Security</b><p style="color:var(--g);font-size:13px;margin:4px 0">Absen IN/OUT di radius ${cfg.radius} m dari ${absNama()} dengan selfie dari kamera. Pilih shift sesuai jadwal.</p>
-<label style="font-size:12px;color:var(--g)">Jenis penugasan (untuk Absen IN) *</label>
-<div class="seg"><button type="button" id="abJ1" onclick="abJt('jadwal')">📅 Sesuai Jadwal</button><button type="button" id="abJ2" class="o" onclick="abJt('backup')">🔁 Backup</button></div>
+<label style="font-size:12px;color:var(--g)">Jenis Absen IN * (geser tombol untuk memilih)</label>
+<div class="sw" id="abSw" role="switch" aria-checked="false" aria-label="Absen IN sesuai jadwal atau backup jaga" tabindex="0"><div class="swk"></div><span class="swl l">📅 IN Sesuai<br>Jadwal</span><span class="swl r">🔁 IN Backup<br>Jaga</span></div>
+<div id="abSwT" style="font-size:12px;color:var(--g);margin:0 0 6px;text-align:center">Absen IN <b>sesuai jadwal</b> saya</div>
 <div id="abBk" style="display:none"><select id="abBu" onchange="abBuCh()"><option value="">Memuat daftar petugas…</option></select><input id="abBm" placeholder="Nama petugas yang digantikan" style="display:none"><small style="color:var(--g)">Bertugas sebagai backup tim yang berhalangan hadir.</small></div>
 <div class="row" style="grid-template-columns:1fr 1fr"><button onclick="ab(this,'IN','Pagi')"><span class="sp"></span>☀ IN Shift Pagi</button><button onclick="ab(this,'IN','Malam')"><span class="sp"></span>🌙 IN Shift Malam</button></div>
 <button class="o" onclick="ab(this,'OUT')"><span class="sp"></span>🏁 Absen OUT</button><hr><input id="ket" placeholder="Keterangan (untuk OFF atau permit)">
-<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Foto</button></div></div>`;abJT='jadwal';rekanLoad();jadwalLoad()}
+<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Foto</button></div></div>`;abJT='jadwal';abSwInit();rekanLoad();jadwalLoad()}
 async function jadwalLoad(){const r=await api('jadwalSaya',{},null,1);const L=r.ok?r.data:JSON.parse(localStorage.siagaJadwal||'[]');if(r.ok)localStorage.siagaJadwal=JSON.stringify(L);
  const IC={Pagi:'☀',Malam:'🌙',OFF:'🛌'},CL={Pagi:'#f59e0b',Malam:'#1558d6',OFF:'#6b7a90'},e=$('#jd');if(!e)return;
  e.innerHTML=L.length?L.map(x=>`<div class="news" style="border-color:${CL[x.shift]||'#1558d6'};font-size:13px"><b>${x.tanggal}</b>${x.tanggal===tdy()?' <span style="color:#d92d20">(hari ini)</span>':''} · ${IC[x.shift]||''} <b>${esc(x.shift)}</b> · ${x.peran}</div>`).join(''):'<small>Belum ada jadwal. Hubungi SPV (Admin, Piket).</small>';
@@ -225,7 +231,17 @@ let abJT='jadwal';
 function abTitik(){const o=[[cfg.lokasi_nama||'Balai Warga',cfg.lokasi_lat,cfg.lokasi_lng],[cfg.lokasi2_nama||'Titik 2',cfg.lokasi2_lat,cfg.lokasi2_lng]].filter(x=>String(x[1]??'').trim()!==''&&String(x[2]??'').trim()!==''&&isFinite(+x[1])&&isFinite(+x[2]));return o.map(x=>({nama:String(x[0]),lat:+x[1],lng:+x[2]}))}
 const absNama=()=>abTitik().map(t=>esc(t.nama)).join(' atau ')||'titik absen';
 function absNear(g){let b=null;abTitik().forEach(t=>{const d=hav(g.lat,g.lng,t.lat,t.lng);if(!b||d<b.d)b={d,nama:t.nama}});return b}
-function abJt(v){abJT=v;$('#abJ1').className=v==='jadwal'?'':'o';$('#abJ2').className=v==='backup'?'':'o';$('#abBk').style.display=v==='backup'?'block':'none'}
+function abJt(v){abJT=v;const e=$('#abSw');if(e){e.classList.toggle('bk',v==='backup');e.setAttribute('aria-checked',v==='backup')}
+ $('#abBk').style.display=v==='backup'?'block':'none';$('#abSwT').innerHTML=v==='backup'?'Absen IN sebagai <b>backup jaga</b> (menggantikan petugas yang berhalangan)':'Absen IN <b>sesuai jadwal</b> saya'}
+function abSwInit(){const e=$('#abSw');if(!e)return;const k=e.querySelector('.swk');let x0=null,w=0,mv=false;
+ const base=()=>abJT==='backup'?w-3:0;
+ e.onpointerdown=ev=>{x0=ev.clientX;w=e.getBoundingClientRect().width/2;mv=false;try{e.setPointerCapture(ev.pointerId)}catch(_){}};
+ e.onpointermove=ev=>{if(x0===null)return;const dx=ev.clientX-x0;if(Math.abs(dx)>6)mv=true;if(!mv)return;k.style.transition='none';k.style.transform='translateX('+Math.max(0,Math.min(w-3,base()+dx))+'px)'};
+ e.onpointerup=ev=>{if(x0===null)return;const dx=ev.clientX-x0;let v;k.style.transition='';k.style.transform='';
+  if(mv)v=(base()+dx)>(w-3)/2?'backup':'jadwal';else{const r=e.getBoundingClientRect();v=(ev.clientX-r.left)>r.width/2?'backup':'jadwal'}
+  x0=null;abJt(v)};
+ e.onpointercancel=()=>{x0=null;k.style.transition='';k.style.transform=''};
+ e.onkeydown=ev=>{if(ev.key==='ArrowLeft')abJt('jadwal');else if(ev.key==='ArrowRight')abJt('backup');else if(ev.key===' '||ev.key==='Enter'){ev.preventDefault();abJt(abJT==='backup'?'jadwal':'backup')}}}
 function abBuCh(){$('#abBm').style.display=$('#abBu').value==='__lain'?'block':'none'}
 async function rekanLoad(){const r=await api('rekanSec',{},null,1);let L=[];try{L=r.ok?r.data:JSON.parse(localStorage.siagaRekan||'[]')}catch(e){}if(r.ok)try{localStorage.siagaRekan=JSON.stringify(L)}catch(e){}
  const e=$('#abBu');if(e)e.innerHTML='<option value="">Pilih petugas yang digantikan…</option>'+L.map(x=>`<option value="${esc(x.nama)} (${esc(x.username)})">${esc(x.nama)}</option>`).join('')+'<option value="__lain">Lainnya (tulis manual)</option>'}
