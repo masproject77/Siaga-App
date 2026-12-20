@@ -168,7 +168,7 @@ function dashHtml(d,u,T){const gb=(t,l)=>`<button onclick="go('${t}')">${l}</but
  if(u.tim==='ipl'){const p=d.ipl||{target:0,pct:0,realisasi:0,lunas:0,rumah:0,kunjungan:0,bulan:''};h+=`<div class="card"><b>💳 Target IPL ${p.bulan}</b>${p.target?`<div style="background:#e8f0ff;border-radius:6px;height:10px;margin:8px 0"><div style="width:${Math.min(100,p.pct)}%;background:${p.pct>=100?'#12805c':'var(--b)'};height:10px;border-radius:6px"></div></div>${stat([['Capaian',p.pct+'%'],['Terkumpul',rp(p.realisasi)],['Rumah lunas',p.lunas+'/'+p.rumah]])}<small>Kunjungan hari ini: ${p.kunjungan}</small>`:'<p style="font-size:13px;color:var(--g)">Belum ada target bulan ini. Hubungi SPV/Admin.</p>'}${gb('kerja','💳 Catat Penagihan')}</div>`}
  if(u.role!=='user'&&d.awas)h+=`<div class="card"><b>📋 Pengawasan</b>${stat([['Hadir (24 jam)',d.awas.hadir+'/'+d.awas.total],['Tiket aktif',d.awas.tiket],['Telat respon',d.awas.telat||0]])}<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="go('lap')">📈 Laporan</button><button class="o" onclick="go('admin')">⚙ Admin</button></div></div>`;
  return h}
-const NEED_VER=3.2; // versi Code.gs minimum yang dibutuhkan aplikasi ini
+const NEED_VER=3.3; // versi Code.gs minimum yang dibutuhkan aplikasi ini
 async function home(){let c=null;try{c=JSON.parse(localStorage.siagaHome||'null')}catch(e){}
  const empty={ok:true,berita:[],summary:{},dash:{},cached:1};
  if(c){c.cached=!navigator.onLine;await homeDraw(c)}else $('#m').innerHTML='<div class="card" id="vw-home">Memuat…</div>';
@@ -204,20 +204,31 @@ async function lKer(){const r=await api('sumKerja',{tanggal:ltg,bulan:lbln},null
  }
  rd=J;xn='Pekerjaan_'+(hr?d.tanggal:d.bulan);$('#lb').innerHTML=h}
 async function darurat(b){const p=prompt('Jelaskan kondisi darurat:');if(!p)return;const g=await gps();await send('darurat',{pesan:p,lat:g.lat,lng:g.lng},b)}
-function absen(){if(S.user.tim==='security')return absenSec();$('#m').innerHTML=`<div class="card"><b>Absensi</b><p style="color:var(--g);font-size:13px">Absen IN/OUT hanya di radius ${cfg.radius} m dari Balai Warga. Foto selfie wajib dari kamera.</p>
+function absen(){if(S.user.tim==='security')return absenSec();$('#m').innerHTML=`<div class="card"><b>Absensi</b><p style="color:var(--g);font-size:13px">Absen IN/OUT hanya di radius ${cfg.radius} m dari ${absNama()}. Foto selfie wajib dari kamera.</p>
 <button onclick="ab(this,'IN')"><span class="sp"></span>✅ Absen IN</button><button class="o" onclick="ab(this,'OUT')"><span class="sp"></span>🏁 Absen OUT</button>
 <hr><input id="ket" placeholder="Keterangan permit (sakit/izin)"><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Ajukan PERMIT + Foto Dokumen</button></div>`}
 function absenSec(){$('#m').innerHTML=`<div class="card"><b>📅 Jadwal Saya (14 hari)</b><div id="jd" style="margin-top:6px">Memuat…</div></div>
 <div class="card"><b>📍 Lokasi Bertugas</b><div id="lk" style="font-size:13px;margin:6px 0">Memuat…</div><button class="o" onclick="lokForm()">📍 Update Lokasi &amp; Selfie</button></div>
-<div class="card"><b>🕘 Absensi Security</b><p style="color:var(--g);font-size:13px;margin:4px 0">Absen IN/OUT di radius ${cfg.radius} m dari Balai Warga dengan selfie dari kamera. Pilih shift sesuai jadwal.</p>
+<div class="card"><b>🕘 Absensi Security</b><p style="color:var(--g);font-size:13px;margin:4px 0">Absen IN/OUT di radius ${cfg.radius} m dari ${absNama()} dengan selfie dari kamera. Pilih shift sesuai jadwal.</p>
+<label style="font-size:12px;color:var(--g)">Jenis penugasan (untuk Absen IN) *</label>
+<div class="seg"><button type="button" id="abJ1" onclick="abJt('jadwal')">📅 Sesuai Jadwal</button><button type="button" id="abJ2" class="o" onclick="abJt('backup')">🔁 Backup</button></div>
+<div id="abBk" style="display:none"><select id="abBu" onchange="abBuCh()"><option value="">Memuat daftar petugas…</option></select><input id="abBm" placeholder="Nama petugas yang digantikan" style="display:none"><small style="color:var(--g)">Bertugas sebagai backup tim yang berhalangan hadir.</small></div>
 <div class="row" style="grid-template-columns:1fr 1fr"><button onclick="ab(this,'IN','Pagi')"><span class="sp"></span>☀ IN Shift Pagi</button><button onclick="ab(this,'IN','Malam')"><span class="sp"></span>🌙 IN Shift Malam</button></div>
 <button class="o" onclick="ab(this,'OUT')"><span class="sp"></span>🏁 Absen OUT</button><hr><input id="ket" placeholder="Keterangan (untuk OFF atau permit)">
-<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Foto</button></div></div>`;jadwalLoad()}
+<div class="row" style="grid-template-columns:1fr 1fr"><button class="o" onclick="abOff(this)"><span class="sp"></span>🛌 Jadwal OFF</button><button class="o" onclick="ab(this,'PERMIT')"><span class="sp"></span>📝 Permit + Foto</button></div></div>`;abJT='jadwal';rekanLoad();jadwalLoad()}
 async function jadwalLoad(){const r=await api('jadwalSaya',{},null,1);const L=r.ok?r.data:JSON.parse(localStorage.siagaJadwal||'[]');if(r.ok)localStorage.siagaJadwal=JSON.stringify(L);
  const IC={Pagi:'☀',Malam:'🌙',OFF:'🛌'},CL={Pagi:'#f59e0b',Malam:'#1558d6',OFF:'#6b7a90'},e=$('#jd');if(!e)return;
  e.innerHTML=L.length?L.map(x=>`<div class="news" style="border-color:${CL[x.shift]||'#1558d6'};font-size:13px"><b>${x.tanggal}</b>${x.tanggal===tdy()?' <span style="color:#d92d20">(hari ini)</span>':''} · ${IC[x.shift]||''} <b>${esc(x.shift)}</b> · ${x.peran}</div>`).join(''):'<small>Belum ada jadwal. Hubungi SPV (Admin, Piket).</small>';
  const k=await api('lokasiList',{},null,1),K=k.ok?k.data:JSON.parse(localStorage.siagaLok||'null');if(k.ok)localStorage.siagaLok=JSON.stringify(K);const l0=K&&K.riwayat&&K.riwayat[0],e2=$('#lk');
  if(e2)e2.innerHTML=l0?`<b>${esc(l0.lokasi)}</b><br><small style="color:var(--g)">Diperbarui ${fmt(l0.ts)}</small>`:'Belum ada lokasi bertugas. Ketuk Update Lokasi.'}
+let abJT='jadwal';
+function abTitik(){const o=[[cfg.lokasi_nama||'Balai Warga',cfg.lokasi_lat,cfg.lokasi_lng],[cfg.lokasi2_nama||'Titik 2',cfg.lokasi2_lat,cfg.lokasi2_lng]].filter(x=>String(x[1]??'').trim()!==''&&String(x[2]??'').trim()!==''&&isFinite(+x[1])&&isFinite(+x[2]));return o.map(x=>({nama:String(x[0]),lat:+x[1],lng:+x[2]}))}
+const absNama=()=>abTitik().map(t=>esc(t.nama)).join(' atau ')||'titik absen';
+function absNear(g){let b=null;abTitik().forEach(t=>{const d=hav(g.lat,g.lng,t.lat,t.lng);if(!b||d<b.d)b={d,nama:t.nama}});return b}
+function abJt(v){abJT=v;$('#abJ1').className=v==='jadwal'?'':'o';$('#abJ2').className=v==='backup'?'':'o';$('#abBk').style.display=v==='backup'?'block':'none'}
+function abBuCh(){$('#abBm').style.display=$('#abBu').value==='__lain'?'block':'none'}
+async function rekanLoad(){const r=await api('rekanSec',{},null,1);let L=[];try{L=r.ok?r.data:JSON.parse(localStorage.siagaRekan||'[]')}catch(e){}if(r.ok)try{localStorage.siagaRekan=JSON.stringify(L)}catch(e){}
+ const e=$('#abBu');if(e)e.innerHTML='<option value="">Pilih petugas yang digantikan…</option>'+L.map(x=>`<option value="${esc(x.nama)} (${esc(x.username)})">${esc(x.nama)}</option>`).join('')+'<option value="__lain">Lainnya (tulis manual)</option>'}
 async function abOff(b){if(!confirm('Catat hari ini sebagai jadwal OFF (libur)?'))return;await sendQ('absen',{tipe:'OFF',ket:$('#ket')?$('#ket').value:''},b)}
 let lkFoto='',lkSrc='',lkG=null;
 function lokForm(){lkFoto='';lkSrc='';lkG=null;const nm=[...new Set(JSON.parse(localStorage.siagaTitik||'[]').map(x=>x.nama))];
@@ -226,10 +237,12 @@ function lokForm(){lkFoto='';lkSrc='';lkG=null;const nm=[...new Set(JSON.parse(l
 async function lkSnap(b,src){const p=await getFoto(src,'user');if(p){lkFoto=p.f;lkG=p.g;lkSrc=src;$('#lkfs').textContent='✔ Selfie terlampir ('+src+')'}}
 async function lokSubmit(b){const l=$('#lk1').value.trim();if(l.length<2)return toast('⚠ Isi lokasi bertugas');if(!lkFoto)return toast('⚠ Selfie wajib (kamera atau galeri)');
  const r=await send('lokasiSet',{lokasi:l,ket:$('#lk2').value,foto:lkFoto,sumber:lkSrc},b);if(r.ok)absen()}
-async function ab(b,tipe,shift){b.classList.add('busy');try{const g=await gps();if(g.fake)return toast('⚠ Fake GPS terdeteksi');
- const d=hav(g.lat,g.lng,+cfg.lokasi_lat,+cfg.lokasi_lng);if(tipe!=='PERMIT'&&d>cfg.radius)return toast('⚠ Di luar radius ('+Math.round(d)+' m)');
+async function ab(b,tipe,shift){b.classList.add('busy');try{let jt='',bu='';
+ if(S.user.tim==='security'&&tipe==='IN'){if(abJT==='backup'){bu=$('#abBu')?$('#abBu').value:'';if(bu==='__lain')bu=($('#abBm')?$('#abBm').value:'').trim();if(!bu)return toast('⚠ Pilih / isi petugas yang digantikan (backup)');jt='Backup'}else jt='Sesuai Jadwal'}
+ const g=await gps();if(g.fake)return toast('⚠ Fake GPS terdeteksi');
+ const nr=absNear(g);if(!nr)return toast('⚠ Titik lokasi absen belum diatur. Hubungi Admin');const d=nr.d;if(tipe!=='PERMIT'&&d>cfg.radius)return toast('⚠ Di luar radius '+cfg.radius+' m dari titik absen (terdekat: '+nr.nama+', '+Math.round(d)+' m)');
  const dq=(await myQ()).find(x=>x.a==='absen'&&x.d.tipe===tipe&&x.st!=='rej'&&Date.now()-new Date(x.d.ts)<120000);if(dq)return toast('⚠ Absen '+tipe+' baru saja tersimpan di antrean. Tekan ⟳ Sinkronkan.');
- const f=await shot(g,'user');if(!f)return;await sendQ('absen',{tipe,shift:shift||'',lat:g.lat,lng:g.lng,fake:g.fake,foto:f,ket:$('#ket')?.value||''},b)}finally{b.classList.remove('busy')}}
+ const f=await shot(g,'user');if(!f)return;await sendQ('absen',{tipe,shift:shift||'',lat:g.lat,lng:g.lng,fake:g.fake,foto:f,ket:$('#ket')?.value||'',jenis_tugas:jt,backup_untuk:bu},b)}finally{b.classList.remove('busy')}}
 function hav(a,b,c,d){const t=x=>x*Math.PI/180,q=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 12742000*Math.asin(Math.sqrt(q))}
 function kerja(){if(S.user.tim==='security')return secUI();
  if(S.user.tim==='unitusaha')return usahaUI();
@@ -465,7 +478,7 @@ const LNK=v=>/^https?:\/\//.test(String(v||''))?{t:'Lihat',u:String(v)}:{t:'',u:
 const stamp=()=>{const o=WIB();return o.day+'/'+o.month+'/'+o.year+' '+o.hour+':'+o.minute+' WIB'};
 const fnm=s=>String(s).replace(/[^A-Za-z0-9_-]+/g,'_').replace(/^_+|_+$/g,'');
 // kolom: [judul, kunci|fungsi, jenis(dt|n|rp|l), 'sum' bila kolom dijumlahkan]
-const RKS={Absen:{n:'Absensi',c:[['Waktu','ts','dt'],['Tipe','tipe'],['Shift','shift'],['Jarak (m)','jarak','n'],['Keterangan','ket'],['Foto','foto','l']]},
+const RKS={Absen:{n:'Absensi',c:[['Waktu','ts','dt'],['Tipe','tipe'],['Shift','shift'],['Titik','lokasi'],['Tugas','jenis_tugas'],['Backup untuk','backup_untuk'],['Jarak (m)','jarak','n'],['Keterangan','ket'],['Foto','foto','l']]},
  Kerja:{n:'Pekerjaan',c:[['Waktu','ts','dt'],['Tim','tim'],['Jenis','jenis'],['Blok / Rumah',x=>x.rumah||x.blok||''],['Nilai','nilai','rp','sum'],['Keterangan','ket'],['Foto Sebelum','foto_sebelum','l'],['Foto Sesudah','foto','l']]},
  Patroli:{n:'Patroli',c:[['Waktu','ts','dt'],['Titik','titik'],['Jarak (m)','jarak','n'],['Foto','foto','l']]},
  Usaha:{n:'Unit Usaha',c:[['Waktu','ts','dt'],['Kategori','kategori'],['Jenis','jenis'],['Qty',x=>(x.qty===''||x.qty==null?'':x.qty+' '+(x.satuan||''))],['Harga','harga','rp'],['Total','total','rp','sum'],['Keterangan','ket'],['Foto','foto','l']]},
@@ -520,7 +533,7 @@ function remindOn(){clearInterval(window.ri);if(S.user.tim!=='security')return;i
 const IPLS=[]; // harus dibuat sebelum FORM
 const FORM={
  Users:[['username','Username'],['pass','Password (kosongkan = tidak diubah)','password'],['nama','Nama lengkap'],['role','Role','select',['user','spv','admin']],['grup','Grup'],['tim','Tim','select',['kebersihan','security','maintenance','unitusaha','admin','ipl']],['patroli','Petugas patroli (khusus security)','select',['ya','tidak']]],
- Setting:[['key','Pengaturan','select',['lokasi_lat','lokasi_lng','radius','jam_masuk','jam_pulang','shift_security','total_titik','interval_patroli_jam','shift_pagi','shift_malam','jumlah_kartu_tamu','backup_simpan','sla_darurat','sla_tinggi','sla_sedang','sla_rendah','retensi_foto_id_hari','kb_mulai']],['value','Nilai (jam format 07:00; kb_mulai = tanggal H1 format 2026-11-02)']],
+ Setting:[['key','Pengaturan','select',['lokasi_nama','lokasi_lat','lokasi_lng','lokasi2_nama','lokasi2_lat','lokasi2_lng','radius','jam_masuk','jam_pulang','shift_security','total_titik','interval_patroli_jam','shift_pagi','shift_malam','jumlah_kartu_tamu','backup_simpan','sla_darurat','sla_tinggi','sla_sedang','sla_rendah','retensi_foto_id_hari','kb_mulai']],['value','Nilai (jam format 07:00; kb_mulai = tanggal H1 format 2026-11-02; lokasi2_* = titik absen kedua, kosongkan bila tidak dipakai)']],
  Titik:[['kode','Kode barcode'],['nama','Nama titik'],['blok','Blok'],['lat','Latitude'],['lng','Longitude']],
  Grup:[['grup','Nama grup'],['member','Anggota (username, pisah koma)']],
  Piket:[['tanggal','Tanggal','date'],['shift','Shift','select',['Pagi','Malam','OFF','Siang','24 Jam']],['user','Petugas (username)'],['backup','Backup bila berhalangan']],
