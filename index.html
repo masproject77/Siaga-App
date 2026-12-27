@@ -128,6 +128,11 @@ async function api(a,d={},btn,q){if(btn)btn.classList.add('busy'),btn.disabled=t
   if(r.busy){if(!q)toast('⏳ Server sedang sibuk, coba lagi sebentar');return{ok:false,net:true,busy:true}}
   if(r.expired&&q!==2)logout();if(r.ganti&&S&&!S.user.wajibGanti){S.user.wajibGanti=true;localStorage.siaga=JSON.stringify(S);pwForm(true)}if(q!==2){if(!r.ok)toast('⚠ '+(r.msg==='Aksi tidak dikenal'?'Server belum diperbarui. Admin: tempel Code.gs terbaru lalu Deploy → New version.':(r.msg||'Gagal')));else if(r.msg)toast('✔ '+r.msg)}return r}
  catch(e){if(!q)toast(e&&e.name==='AbortError'?'⚠ Server lambat merespons':'⚠ Koneksi gagal');return{ok:false,net:true}}finally{clearTimeout(tmo);if(btn)btn.classList.remove('busy'),btn.disabled=false}}
+// Foto Drive bersifat privat: tautannya dibuka lewat server setelah login
+document.addEventListener('click',async e=>{const a=e.target.closest&&e.target.closest('a[href^="https://drive.google.com/file/d/"]');if(!a)return;e.preventDefault();
+ const fid=(a.getAttribute('href').split('/d/')[1]||'').split('/')[0];toast('⏳ Memuat foto…');const r=await api('foto',{fid});if(!r.ok)return;
+ const v=document.createElement('div'),i=new Image();v.style.cssText='position:fixed;inset:0;z-index:9999;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px';
+ i.src=r.data;i.alt='Foto';i.style.cssText='max-width:100%;max-height:100%';v.appendChild(i);v.onclick=()=>v.remove();document.body.appendChild(v)},true);
 const B=(t,f,c='')=>`<button class="${c}" onclick="${f}(this)"><span class="sp"></span>${t}</button>`;
 // ===== GPS + deteksi Fake GPS =====
 function gps(){return new Promise((ok,no)=>{let p=[];const w=navigator.geolocation.watchPosition(x=>{p.push(x);if(p.length>=3){navigator.geolocation.clearWatch(w);
