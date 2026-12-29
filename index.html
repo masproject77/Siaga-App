@@ -118,7 +118,7 @@ button.errb,button.big.errb{pointer-events:none;background:#d92d20!important;col
 <div style="padding:12px;display:flex;gap:8px"><button class="o" onclick="camX(0)">Batal</button><button id="snap" onclick="camX(1)">📷 Ambil Foto</button></div></div>
 <script>window.onerror=function(m){var e=document.getElementById('m');if(e&&!e.innerHTML)e.innerHTML='<div class="card">⚠ Terjadi kesalahan memuat aplikasi: '+m+'<br>Muat ulang halaman. Jika berulang, hapus data situs Chrome untuk alamat ini.</div>'}</script>
 <script>
-const API_URL='/api', LOGO_URL='' /* isi URL logo instansi (opsional) */;
+const API_URL='https://script.google.com/macros/s/AKfycbz5U9eNaG8ebcrGWBumj8xWMAwZBbyL3jYRLG-RMfCYMVkNwpnOO6IYHXKGbYmAjoNb/exec', LOGO_URL='' /* isi URL logo instansi (opsional) */;
 let S=JSON.parse(localStorage.siaga||'null'),tab='home',cfg={},logoImg=null;
 const $=s=>document.querySelector(s),sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e.t);e.t=setTimeout(()=>e.style.display='none',3200)}
@@ -1514,32 +1514,5 @@ function decode(rgba,w,h,budget){
 G.QRDEC={decode,rsDecode,_:{binarize,findFinders,decodeMatrix}};
 })(typeof window!=='undefined'?window:globalThis);
 
-</script>
-<script>
-// Menu Dokumen (hanya RT/RW; server memeriksa ulang setiap permintaan)
-(()=>{
-const btn=document.createElement('button');btn.textContent='📄';btn.title='Dokumen';btn.style.cssText='display:none;position:fixed;right:14px;bottom:84px;z-index:50;width:56px;height:56px;border-radius:50%;font-size:24px';
-document.body.appendChild(btn);document.getElementById("toast").style.zIndex=200;setInterval(()=>btn.style.display=S&&S.user.surat&&!S.user.wajibGanti?'block':'none',800);
-let box;const call=d=>api('surat',d);
-const el=h=>{box.querySelector('#sb').innerHTML=h};
-async function list(){el('Memuat…');const r=await call({op:'list'});if(!r.ok){el(esc(r.msg||'Gagal memuat'));return}const rw=r.peran==='rw';
- el(`<div class="card"><b>Tanda tangan & stempel saya</b> ${r.siap?'✔':'(belum lengkap)'}<br><small>PNG, latar transparan</small><br>Tanda tangan <input type="file" accept="image/*" data-j="ttd"><br>Stempel <input type="file" accept="image/*" data-j="cap"></div>
- ${rw?'':`<div class="card"><b>Buat Surat Keterangan</b>${[['nama','Nama lengkap'],['nik','NIK (16 digit)'],['ttl','Tempat, tanggal lahir'],['jk','Jenis kelamin'],['wn','Kewarganegaraan (WNI/WNA)'],['agama','Agama'],['status','Status perkawinan'],['kerja','Pekerjaan'],['alamat','Alamat tinggal'],['keperluan','Keperluan']].map(f=>`<input data-f="${f[0]}" placeholder="${f[1]}">`).join('')}<button data-a="buat">Tanda tangani & kirim ke RW</button></div>`}
- ${r.data.map(x=>`<div class="card"><b>${esc(x.no)}</b><br>${esc(x.nama)} — ${esc(x.keperluan)}<br><small>${esc(x.status)} ${esc(x.alasan)}<br>ID: ${esc(x.idDok||'-')} · Dicetak: ${esc(x.cetak)}</small><br>${rw&&x.status==='MENUNGGU_RW'?`<button data-a="setuju" data-id="${esc(x.id)}">Setujui & tanda tangani</button><button class="o" data-a="tolak" data-id="${esc(x.id)}">Tolak</button>`:''}<button class="o" data-a="pdf" data-id="${esc(x.id)}">Unduh PDF</button></div>`).join('')||'<p>Belum ada surat.</p>'}`)}
-async function klik(e){const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
- if(a==='tutup'){box.remove();return}
- const d={op:a,id};
- if(a==='buat'){d.data={};box.querySelectorAll('[data-f]').forEach(i=>d.data[i.dataset.f]=i.value);delete d.id}
- if(a==='tolak'){const why=prompt('Alasan penolakan');if(why===null)return;d.alasan=why}
- b.disabled=true;const r=await call(d);b.disabled=false;
- if(!r.ok){toast('⚠ '+(r.msg||'Gagal'));return}
- if(a==='pdf'){const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(r.pdf),c=>c.charCodeAt(0))],{type:'application/pdf'})),l=document.createElement('a');l.href=u;l.download=r.nama;box.appendChild(l);l.click();l.remove();list();return}
- toast(r.msg||'Tersimpan');list()}
-async function unggah(e){const f=e.target.files&&e.target.files[0],j=e.target.dataset.j;if(!f||!j)return;
- const m=await createImageBitmap(f),k=Math.min(1,500/Math.max(m.width,m.height)),c=document.createElement('canvas');c.width=m.width*k;c.height=m.height*k;c.getContext('2d').drawImage(m,0,0,c.width,c.height);
- const r=await call({op:'img',jenis:j,img:c.toDataURL('image/png')});toast(r.ok?'Tersimpan':'⚠ '+(r.msg||'Gagal'));if(r.ok)list()}
-btn.onclick=()=>{box=document.createElement('div');box.style.cssText='position:fixed;inset:0;z-index:100;background:#f4f6fb;color:#111;overflow:auto;padding:14px';
- box.innerHTML='<button class="o" data-a="tutup">← Kembali</button><h3>Dokumen</h3><div id="sb"></div>';box.onclick=klik;box.onchange=unggah;document.body.appendChild(box);list()};
-})();
 </script>
 </body></html>
